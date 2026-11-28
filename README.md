@@ -63,7 +63,7 @@ Voice-first, code-switched (Tamil / Hindi / English) ambulance-to-ER handover sy
 voiceai/
 ├── README.md
 ├── .env.example                 # Template for backend + frontend settings
-├── render.yaml                  # Render blueprint for the backend (deployment)
+├── render.yaml                  # Optional Render blueprint for the backend
 ├── shared/sms_vectors.json      # SMS packets both encoders must produce (Python + TypeScript tests)
 ├── backend/
 │   ├── requirements.txt         # App dependencies (incl. Postgres driver)
@@ -101,6 +101,9 @@ voiceai/
 │       ├── lib/                 # API client (30 s pipeline limit, health check), audio, SMS
 │       ├── hooks/               # Auto-reconnecting WebSocket hook
 │       └── pages/               # Emt.tsx (/emt) and Er.tsx (/er)
+├── admin-web/                   # Standalone administrator sign-in and ER approval app
+│   ├── vercel.json              # SPA rewrite for separate Vercel deployment
+│   └── src/
 ├── docs/DEMO.md                 # Demo script, paramedic script, stage checklist
 └── test-audio/
     ├── cases.json               # 33 scripted handovers + full answer sheets (incl. 3 omission cases)
@@ -255,63 +258,62 @@ Run it again on your phone hotspot with `--label hotspot`.
 
 ---
 
-## 8. Deployment (later)
+## 8. Deployment status and next steps
 
-- Backend: Render blueprint in `render.yaml`. Set `GROQ_API_KEY`, `GEMINI_API_KEY`, `DATABASE_URL`
-  (Supabase Postgres), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `CORS_ORIGINS` in the dashboard.
-  Hit `/health` a few minutes before presenting:
-  free instances sleep and take up to a minute to wake.
-- Frontend: Vercel, root `frontend/`, with `VITE_API_URL`, `VITE_WS_URL` and `VITE_ER_SMS_NUMBER` set.
-  Also set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to enable the sign-in page. The anon/publishable
-  key is intended for browser use; never put the database password or Supabase service-role key in Vercel.
-  `vercel.json` sends every route to the app except `/prompts/` and `/assets/`.
-- Keep the cloudflared tunnel to the laptop ready as the stage backup.
+### Completed
 
-Before accepting sign-ups, run `backend/supabase-auth.sql` in the Supabase SQL Editor. This creates
-`public.user_profiles`, links each profile to `auth.users`, and installs a trigger that creates an
-approved EMT profile or a pending ER profile from the selected sign-up role. Enable email/password
-sign-in in Supabase Auth. EMT accounts can use the EMT portal after email verification. ER accounts
-remain blocked until an administrator changes their `status` from `pending` to `approved` in the
-Supabase Table Editor.
-Accounts created directly from the Supabase dashboard without role metadata receive a pending ER
-profile by default; the configured administrator email is authorized separately by the backend.
+- EMT and ER are served by one frontend. The login page offers an EMT or ER choice and checks that
+  the signed-in account has the matching assigned role.
+- The administrator approval interface is a separate app in `admin-web/`. The backend authorizes
+  approval requests using the server-side `ADMIN_USER_EMAILS` allowlist.
+- Supabase Auth/profile integration, role checks, ER approval endpoints, and database row-level
+  security are implemented. The SQL setup script is `backend/supabase-auth.sql`.
+- Main frontend and admin app production builds passed, and the backend test suite passed
+  (165 tests) before publishing.
+- These changes were pushed to GitHub `main` in commit `afffa80`
+  (`Add shared Supabase auth and separate admin app`).
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel (and locally in
-`frontend/.env.local`) using the project URL and publishable/anon key from Supabase. Set
-`SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `ADMIN_USER_EMAILS` in Render as well. `ADMIN_USER_EMAILS`
-is a comma-separated allowlist of administrator email addresses; create and confirm those users in
-Supabase Auth before adding them to the list. Only these server-configured accounts can use the
-separate administrator app.
-In Supabase Auth URL configuration, set
-the production Vercel URL as the Site URL and allow the relevant local/deployed redirect URLs.
-Sign-up is available at `/signup`; it records the chosen role in the linked profile table. Review
-ER requests at Supabase → Table Editor → `user_profiles`, and change only approved ER accounts to
-`status = 'approved'`.
+### Not completed yet
 
-The backend exposes administrator-only review and approval routes; the email allowlist is never
-configurable by a browser user. The main EMT/ER app does not expose the administrator interface.
+- No production backend or frontend has been deployed. No production URLs have been issued.
+- No AWS service has been created or configured. AWS was discussed as an option because the user
+  prefers not to provide card details; account eligibility and signup requirements have not been
+  confirmed.
+- `render.yaml` is still present as an optional Render Blueprint, but Render has not been selected
+  or deployed. If a hosting provider requires card details, stop rather than enter payment
+  information; choose a provider/account plan that meets the user's no-card requirement.
+- Production environment variables, CORS origins, and Supabase Auth redirect URLs must be filled
+  in only after the backend and both frontend deployment URLs are known.
 
-### Vercel project layout
+### Deployment architecture when a backend host is selected
 
-Deploy three Vercel projects, all from this same GitHub repository:
+Use one backend service and two frontend deployments, all connected to the same Supabase project:
 
-1. **EMT + ER app:** Root Directory `frontend`. Both portals share one deployment and use
-   `/emt` and `/er`; the login page offers EMT and ER choices. Configure
-   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL`, and `VITE_WS_URL`.
-2. **Admin app:** Root Directory `admin-web`. It is a standalone sign-in and ER-approval app with
-   no public signup. Configure the same `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, and set
-   `VITE_API_URL` to the exact same Render backend URL as the main app.
-3. **Backend:** one Render service connected to the same Supabase PostgreSQL database and Supabase
-   Auth project. Set `ADMIN_USER_EMAILS` to the confirmed `gouthamrajendran06@gmail.com` account.
-   Include both Vercel app origins in `CORS_ORIGINS` (comma-separated, no trailing slash).
+1. **EMT + ER frontend:** deploy `frontend/` as one app. Its login page offers EMT and ER.
+2. **Admin frontend:** deploy `admin-web/` as a separate sign-in and ER-approval app, with no public
+   signup.
+3. **Backend:** deploy the FastAPI service in `backend/` to a host that supports the app's REST
+   endpoints and persistent WebSocket routes (`/ws/er` and `/ws/emt/{case_id}`). Keep Supabase
+   PostgreSQL as the shared database and Supabase Auth as the shared identity provider.
 
-The admin app’s sign-in email is prefilled with `gouthamrajendran06@gmail.com`, but authorization
-is checked by the backend allowlist—not by the browser. Both Vercel apps use the same Supabase
-Auth project and backend/database. Add both deployed origins (and local origins used for testing)
-to Supabase Auth’s allowed redirect URLs.
+Set the following environment values in the hosting provider's private environment settings;
+never commit real values or put database credentials/service-role keys in either frontend:
 
-Portal routes require Supabase email/password sign-in. The backend validates each access token with
-Supabase, loads the linked profile, and enforces the profile role/status for API and WebSocket
-connections. The browser anon/publishable key has no direct profile-table access because RLS is enabled.
-The backend also enables row-level security on `cases` and `audit_logs`; the browser anon key cannot
-read those tables directly. The backend connects with its private PostgreSQL connection string.
+- **Backend:** `DATABASE_URL` (Supabase PostgreSQL connection string), `SUPABASE_URL`,
+  `SUPABASE_ANON_KEY`, `ADMIN_USER_EMAILS` (include the confirmed
+  `gouthamrajendran06@gmail.com` administrator), `CORS_ORIGINS` (both deployed frontend origins,
+  comma-separated without trailing slashes), and the configured AI provider keys.
+- **EMT + ER frontend:** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL`,
+  `VITE_WS_URL`, and `VITE_ER_SMS_NUMBER` if SMS launch is used.
+- **Admin frontend:** the same `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, plus
+  `VITE_API_URL` pointing to the same backend as the EMT/ER app.
+
+Before accepting new sign-ups, apply `backend/supabase-auth.sql` in the intended Supabase project
+and enable email/password sign-in. Confirm the administrator account exists and is email-verified.
+Configure both deployed frontend origins in Supabase Auth's allowed redirect URLs. EMT sign-ups
+receive an approved EMT profile after email verification; ER sign-ups receive a pending ER profile
+and require administrator approval. Test the backend `/health`, EMT login, ER pending/approval
+flow, and WebSocket updates after deployment.
+
+For testing without a hosted backend, the backend can be run locally and exposed temporarily with a
+tunnel, but the development machine and tunnel must remain online. That is not production hosting.
