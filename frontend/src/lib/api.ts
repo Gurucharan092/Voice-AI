@@ -1,4 +1,5 @@
 import type { CasePayload, HandoverResponse } from '../types/handover';
+import { supabase } from './supabase';
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || '';
 
@@ -33,7 +34,12 @@ async function fetchWithTimeout(input: string, init: RequestInit, timeoutMs = 40
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    const headers = new Headers(init.headers);
+    const { data } = await supabase?.auth.getSession() ?? { data: { session: null } };
+    if (data.session?.access_token) {
+      headers.set('Authorization', `Bearer ${data.session.access_token}`);
+    }
+    return await fetch(input, { ...init, headers, signal: controller.signal });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new RequestTimeoutError();
@@ -203,6 +209,26 @@ export async function fetchCase(caseId: string): Promise<CasePayload> {
   return parseJsonOrThrow<CasePayload>(resp);
 }
 
+export interface ErUserProfile {
+  user_id: string;
+  email: string;
+  status: 'pending' | 'approved';
+}
+
+export async function fetchPendingErUsers(): Promise<ErUserProfile[]> {
+  const resp = await fetchWithTimeout(apiUrl('/api/admin/pending-er-users'), { method: 'GET' }, 5000);
+  return parseJsonOrThrow<ErUserProfile[]>(resp);
+}
+
+export async function approveErUser(userId: string): Promise<ErUserProfile> {
+  const resp = await fetchWithTimeout(
+    apiUrl(`/api/admin/users/${encodeURIComponent(userId)}/approve`),
+    { method: 'POST' },
+    5000,
+  );
+  return parseJsonOrThrow<ErUserProfile>(resp);
+}
+
 export async function toggleChecklistItem(caseId: string, itemId: string, checked: boolean): Promise<CasePayload> {
   const resp = await fetchWithTimeout(
     apiUrl(`/api/cases/${caseId}/checklist`),
@@ -241,4 +267,3 @@ export async function ingestSmsPacket(packet: string): Promise<HandoverResponse>
   );
   return parseJsonOrThrow<HandoverResponse>(resp);
 }
-

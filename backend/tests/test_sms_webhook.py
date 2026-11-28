@@ -9,6 +9,7 @@ from app.main import app
 
 TOKEN = "test-secret-123"
 PACKET = "GH1|M48|CHEST_PAIN_30M|BP90/60|HR118|SPO94|ASPIRIN|ESI1|ETA7M"
+ER_AUTH = {"Authorization": "Bearer er-test-token"}
 
 
 @pytest.fixture
@@ -48,7 +49,7 @@ def test_packet_found_in_common_forwarder_formats(client, kwargs):
     assert r.status_code == 200
     body = r.json()
     assert body.get("created") is True, body
-    case = client.get(f"/api/cases/{body['case_id']}").json()
+    case = client.get(f"/api/cases/{body['case_id']}", headers=ER_AUTH).json()
     assert case["via_sms"] is True
     assert case["atmist"]["vitals"]["sbp"] == 90
 
@@ -62,7 +63,7 @@ def test_ordinary_sms_is_ignored_with_200(client):
     r = client.post(f"/api/sms/webhook?token={TOKEN}", json={"from": "VK-HDFCBK", "text": "Your OTP is 482913"})
     assert r.status_code == 200
     assert r.json()["ignored"] is True
-    assert client.get("/api/cases").json() == []
+    assert client.get("/api/cases", headers=ER_AUTH).json() == []
 
 
 def test_retry_of_same_sms_is_processed_once(client):
@@ -70,7 +71,7 @@ def test_retry_of_same_sms_is_processed_once(client):
     again = client.post(f"/api/sms/webhook?token={TOKEN}", json={"text": PACKET}).json()
     assert first["created"] is True
     assert again["ignored"] is True and "duplicate" in again["reason"]
-    assert len(client.get("/api/cases").json()) == 1
+    assert len(client.get("/api/cases", headers=ER_AUTH).json()) == 1
 
 
 def test_packet_with_case_id_updates_existing_case(client):
@@ -81,7 +82,7 @@ def test_packet_with_case_id_updates_existing_case(client):
         json={"text": f"GH1|M48|CHEST_PAIN_30M|BP76/50|HR124|ESI1|ETA4M|{ref}"},
     ).json()
     assert update["created"] is False and update["case_id"] == created["case_id"]
-    case = client.get(f"/api/cases/{created['case_id']}").json()
+    case = client.get(f"/api/cases/{created['case_id']}", headers=ER_AUTH).json()
     assert case["atmist"]["vitals"]["sbp"] == 76
     assert case["timeline"][-1]["source"] == "sms"
 
@@ -96,7 +97,7 @@ def test_packet_split_across_lines_is_rejoined():
 
 
 def test_webhook_broadcasts_to_er_board(client):
-    with client.websocket_connect("/ws/er") as ws:
+    with client.websocket_connect("/ws/er", subprotocols=["bearer", "er-test-token"]) as ws:
         client.post(f"/api/sms/webhook?token={TOKEN}", json={"text": PACKET})
         msg = ws.receive_json()
     assert msg["event"] == "case.created"

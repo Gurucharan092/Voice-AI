@@ -8,6 +8,9 @@ from app.extract import ExtractionOutcome
 from app.main import app
 from app.schema import ATMIST, Vitals
 
+EMT_AUTH = {"Authorization": "Bearer emt-test-token"}
+ER_AUTH = {"Authorization": "Bearer er-test-token"}
+
 
 def test_full_handover_answer_update_bay_ready_and_sms_flow():
     initial_asr = ASRResult(
@@ -54,7 +57,7 @@ def test_full_handover_answer_update_bay_ready_and_sms_flow():
     with TestClient(app) as client:
         assert client.get("/health").status_code == 200
 
-        with client.websocket_connect("/ws/er") as ws_er:
+        with client.websocket_connect("/ws/er", subprotocols=["bearer", "er-test-token"]) as ws_er:
             with (
                 patch("app.pipeline.transcribe_audio", new=AsyncMock(return_value=initial_asr)),
                 patch("app.pipeline.extract_atmist", new=AsyncMock(return_value=initial_ext)),
@@ -62,6 +65,7 @@ def test_full_handover_answer_update_bay_ready_and_sms_flow():
                 resp = client.post(
                     "/api/handover",
                     files={"audio": ("handover.webm", b"fake-audio-bytes", "audio/webm")},
+                    headers=EMT_AUTH,
                 )
             assert resp.status_code == 200
             data = resp.json()
@@ -82,6 +86,7 @@ def test_full_handover_answer_update_bay_ready_and_sms_flow():
                     f"/api/handover/{case_id}/answer",
                     files={"audio": ("ans.webm", b"fake-audio-bytes", "audio/webm")},
                     data={"question_id": "ask_avpu"},
+                    headers=EMT_AUTH,
                 )
             assert ans_resp.status_code == 200
             ans_case = ans_resp.json()["case"]
@@ -97,6 +102,7 @@ def test_full_handover_answer_update_bay_ready_and_sms_flow():
                 upd_resp = client.post(
                     f"/api/handover/{case_id}/update",
                     files={"audio": ("upd.webm", b"fake-audio-bytes", "audio/webm")},
+                    headers=EMT_AUTH,
                 )
             assert upd_resp.status_code == 200
             upd_case = upd_resp.json()["case"]
@@ -106,8 +112,15 @@ def test_full_handover_answer_update_bay_ready_and_sms_flow():
             assert ws_er.receive_json()["event"] == "vitals.appended"
 
             # Bay ready push to EMT
-            with client.websocket_connect(f"/ws/emt/{case_id}") as ws_emt:
-                bay_resp = client.post(f"/api/cases/{case_id}/bay-ready", json={"bay_number": "2"})
+            with client.websocket_connect(
+                f"/ws/emt/{case_id}",
+                subprotocols=["bearer", "emt-test-token"],
+            ) as ws_emt:
+                bay_resp = client.post(
+                    f"/api/cases/{case_id}/bay-ready",
+                    json={"bay_number": "2"},
+                    headers=ER_AUTH,
+                )
                 assert bay_resp.status_code == 200
                 emt_msg = ws_emt.receive_json()
                 assert emt_msg["event"] == "bay.ready"
@@ -117,12 +130,30 @@ def test_full_handover_answer_update_bay_ready_and_sms_flow():
         sms_resp = client.post(
             "/api/sms/ingest",
             json={"packet": "GH1|M48|CHEST_PAIN_30M|BP90/60|HR118|SPO94|ASPIRIN|ESI1|ETA7M"},
+            headers=ER_AUTH,
         )
         assert sms_resp.status_code == 200
         assert sms_resp.json()["case"]["via_sms"] is True
 
         # Reload all cases
-        cases_resp = client.get("/api/cases")
+        cases_resp = client.get("/api/cases", headers=ER_AUTH)
         assert cases_resp.status_code == 200
         assert len(cases_resp.json()) >= 2
 
+
+def test_api_requires_auth_and_restricts_portal_roles():
+    with TestClient(app) as client:
+        assert client.get("/api/cases").status_code == 401
+        assert client.get("/api/me", headers=EMT_AUTH).json() == {"role": "emt"}
+        assert client.get("/api/cases", headers=EMT_AUTH).status_code == 403
+        assert client.get("/api/cases", headers=ER_AUTH).status_code == 200
+        preflight = client.options(
+            "/api/me",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization",
+            },
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers["access-control-allow-origin"] == "http://localhost:5173"

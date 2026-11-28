@@ -13,6 +13,7 @@ from app.schema import ATMIST, Vitals
 
 SAMPLE = ATMIST(age=48, sex="M", vitals=Vitals(sbp=90, dbp=60, hr=118, spo2=94), eta_min=7,
                 language_detected="ta-en", mechanism_or_complaint="chest pain")
+EMT_AUTH = {"Authorization": "Bearer emt-test-token"}
 
 
 def test_readback_text_and_language():
@@ -54,7 +55,7 @@ def test_readback_round_trip_confirm_and_correct():
     with TestClient(app) as client:
         with patch("app.pipeline.transcribe_audio", new=AsyncMock(return_value=ASRResult("x", "test-asr"))), \
              patch("app.pipeline.extract_atmist", new=AsyncMock(return_value=_ext(SAMPLE, "x"))):
-            r = client.post("/api/handover", files={"audio": ("a.webm", b"123", "audio/webm")})
+            r = client.post("/api/handover", files={"audio": ("a.webm", b"123", "audio/webm")}, headers=EMT_AUTH)
         case = r.json()["case"]
         assert case["readback"]["text"].startswith("Heard: 48 year male, BP 90 over 60")
         assert case["vitals_confirmed"] is False
@@ -63,7 +64,7 @@ def test_readback_round_trip_confirm_and_correct():
         extract = AsyncMock()
         with patch("app.pipeline.transcribe_audio", new=AsyncMock(return_value=ASRResult("correct", "test-asr"))), \
              patch("app.pipeline.extract_atmist", new=extract):
-            r = client.post(f"/api/handover/{case['id']}/confirm", files={"audio": ("a.webm", b"1", "audio/webm")})
+            r = client.post(f"/api/handover/{case['id']}/confirm", files={"audio": ("a.webm", b"1", "audio/webm")}, headers=EMT_AUTH)
         body = r.json()
         assert body["case"]["vitals_confirmed"] is True
         assert body["case"]["vitals_confirmed_by"] == "voice"
@@ -75,7 +76,7 @@ def test_readback_round_trip_confirm_and_correct():
         correction = _ext(ATMIST(age=52, vitals=Vitals(hr=128)), "age 52 pulse 128")
         with patch("app.pipeline.transcribe_audio", new=AsyncMock(return_value=ASRResult("age 52, pulse 128", "test-asr"))), \
              patch("app.pipeline.extract_atmist", new=AsyncMock(return_value=correction)):
-            r = client.post(f"/api/handover/{case['id']}/confirm", files={"audio": ("a.webm", b"1", "audio/webm")})
+            r = client.post(f"/api/handover/{case['id']}/confirm", files={"audio": ("a.webm", b"1", "audio/webm")}, headers=EMT_AUTH)
         body = r.json()
         assert body["case"]["atmist"]["age"] == 52
         assert body["case"]["atmist"]["vitals"]["hr"] == 128
@@ -90,14 +91,14 @@ def test_deny_keeps_readback_open_and_tap_confirms():
     with TestClient(app) as client:
         with patch("app.pipeline.transcribe_audio", new=AsyncMock(return_value=ASRResult("x", "test-asr"))), \
              patch("app.pipeline.extract_atmist", new=AsyncMock(return_value=_ext(SAMPLE, "x"))):
-            case = client.post("/api/handover", files={"audio": ("a.webm", b"123", "audio/webm")}).json()["case"]
+            case = client.post("/api/handover", files={"audio": ("a.webm", b"123", "audio/webm")}, headers=EMT_AUTH).json()["case"]
         with patch("app.pipeline.transcribe_audio", new=AsyncMock(return_value=ASRResult("no", "test-asr"))):
-            body = client.post(f"/api/handover/{case['id']}/confirm", files={"audio": ("a.webm", b"1", "audio/webm")}).json()
+            body = client.post(f"/api/handover/{case['id']}/confirm", files={"audio": ("a.webm", b"1", "audio/webm")}, headers=EMT_AUTH).json()
         assert body["case"]["vitals_confirmed"] is False
         assert body["case"]["readback"] is not None
         assert "right number" in body["ack_text"]
 
-        body = client.post(f"/api/cases/{case['id']}/confirm-vitals").json()
+        body = client.post(f"/api/cases/{case['id']}/confirm-vitals", headers=EMT_AUTH).json()
         assert body["case"]["vitals_confirmed_by"] == "tap"
         assert body["case"]["readback"] is None
 
@@ -106,11 +107,11 @@ def test_enroute_update_opens_new_readback_for_changed_vitals():
     with TestClient(app) as client:
         with patch("app.pipeline.transcribe_audio", new=AsyncMock(return_value=ASRResult("x", "test-asr"))), \
              patch("app.pipeline.extract_atmist", new=AsyncMock(return_value=_ext(SAMPLE, "x"))):
-            case = client.post("/api/handover", files={"audio": ("a.webm", b"123", "audio/webm")}).json()["case"]
-        client.post(f"/api/cases/{case['id']}/confirm-vitals")
+            case = client.post("/api/handover", files={"audio": ("a.webm", b"123", "audio/webm")}, headers=EMT_AUTH).json()["case"]
+        client.post(f"/api/cases/{case['id']}/confirm-vitals", headers=EMT_AUTH)
         upd = _ext(ATMIST(vitals=Vitals(sbp=78, dbp=50), treatments=["IV saline"]), "BP 78 by 50")
         with patch("app.pipeline.transcribe_audio", new=AsyncMock(return_value=ASRResult("BP 78 by 50", "test-asr"))), \
              patch("app.pipeline.extract_atmist", new=AsyncMock(return_value=upd)):
-            body = client.post(f"/api/handover/{case['id']}/update", files={"audio": ("a.webm", b"1", "audio/webm")}).json()
+            body = client.post(f"/api/handover/{case['id']}/update", files={"audio": ("a.webm", b"1", "audio/webm")}, headers=EMT_AUTH).json()
         assert body["case"]["readback"]["text"] == "Heard update: BP 78 over 50."
         assert body["case"]["vitals_confirmed"] is False

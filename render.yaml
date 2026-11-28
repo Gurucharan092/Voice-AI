@@ -18,6 +18,12 @@ services:
         sync: false
       - key: DATABASE_URL        # Supabase Postgres URI; SQLite on Render is wiped on every restart
         sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: ADMIN_USER_EMAILS
+        sync: false
       - key: CORS_ORIGINS        # e.g. https://goldenhour-voice.vercel.app
         sync: false
       - key: MOCK_AI_FALLBACK

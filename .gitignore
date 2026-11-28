@@ -17,6 +17,9 @@ frontend/.env.local
 # Node / Frontend
 frontend/node_modules/
 frontend/dist/
+admin-web/node_modules/
+admin-web/dist/
+admin-web/.env.local
 .vite/
 
 # OS / Editor

@@ -258,8 +258,60 @@ Run it again on your phone hotspot with `--label hotspot`.
 ## 8. Deployment (later)
 
 - Backend: Render blueprint in `render.yaml`. Set `GROQ_API_KEY`, `GEMINI_API_KEY`, `DATABASE_URL`
-  (Supabase Postgres) and `CORS_ORIGINS` in the dashboard. Hit `/health` a few minutes before presenting:
+  (Supabase Postgres), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `CORS_ORIGINS` in the dashboard.
+  Hit `/health` a few minutes before presenting:
   free instances sleep and take up to a minute to wake.
 - Frontend: Vercel, root `frontend/`, with `VITE_API_URL`, `VITE_WS_URL` and `VITE_ER_SMS_NUMBER` set.
+  Also set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to enable the sign-in page. The anon/publishable
+  key is intended for browser use; never put the database password or Supabase service-role key in Vercel.
   `vercel.json` sends every route to the app except `/prompts/` and `/assets/`.
 - Keep the cloudflared tunnel to the laptop ready as the stage backup.
+
+Before accepting sign-ups, run `backend/supabase-auth.sql` in the Supabase SQL Editor. This creates
+`public.user_profiles`, links each profile to `auth.users`, and installs a trigger that creates an
+approved EMT profile or a pending ER profile from the selected sign-up role. Enable email/password
+sign-in in Supabase Auth. EMT accounts can use the EMT portal after email verification. ER accounts
+remain blocked until an administrator changes their `status` from `pending` to `approved` in the
+Supabase Table Editor.
+Accounts created directly from the Supabase dashboard without role metadata receive a pending ER
+profile by default; the configured administrator email is authorized separately by the backend.
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel (and locally in
+`frontend/.env.local`) using the project URL and publishable/anon key from Supabase. Set
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `ADMIN_USER_EMAILS` in Render as well. `ADMIN_USER_EMAILS`
+is a comma-separated allowlist of administrator email addresses; create and confirm those users in
+Supabase Auth before adding them to the list. Only these server-configured accounts can use the
+separate administrator app.
+In Supabase Auth URL configuration, set
+the production Vercel URL as the Site URL and allow the relevant local/deployed redirect URLs.
+Sign-up is available at `/signup`; it records the chosen role in the linked profile table. Review
+ER requests at Supabase → Table Editor → `user_profiles`, and change only approved ER accounts to
+`status = 'approved'`.
+
+The backend exposes administrator-only review and approval routes; the email allowlist is never
+configurable by a browser user. The main EMT/ER app does not expose the administrator interface.
+
+### Vercel project layout
+
+Deploy three Vercel projects, all from this same GitHub repository:
+
+1. **EMT + ER app:** Root Directory `frontend`. Both portals share one deployment and use
+   `/emt` and `/er`; the login page offers EMT and ER choices. Configure
+   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL`, and `VITE_WS_URL`.
+2. **Admin app:** Root Directory `admin-web`. It is a standalone sign-in and ER-approval app with
+   no public signup. Configure the same `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, and set
+   `VITE_API_URL` to the exact same Render backend URL as the main app.
+3. **Backend:** one Render service connected to the same Supabase PostgreSQL database and Supabase
+   Auth project. Set `ADMIN_USER_EMAILS` to the confirmed `gouthamrajendran06@gmail.com` account.
+   Include both Vercel app origins in `CORS_ORIGINS` (comma-separated, no trailing slash).
+
+The admin app’s sign-in email is prefilled with `gouthamrajendran06@gmail.com`, but authorization
+is checked by the backend allowlist—not by the browser. Both Vercel apps use the same Supabase
+Auth project and backend/database. Add both deployed origins (and local origins used for testing)
+to Supabase Auth’s allowed redirect URLs.
+
+Portal routes require Supabase email/password sign-in. The backend validates each access token with
+Supabase, loads the linked profile, and enforces the profile role/status for API and WebSocket
+connections. The browser anon/publishable key has no direct profile-table access because RLS is enabled.
+The backend also enables row-level security on `cases` and `audit_logs`; the browser anon key cannot
+read those tables directly. The backend connects with its private PostgreSQL connection string.

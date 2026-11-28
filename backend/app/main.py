@@ -2,14 +2,17 @@
 
 from contextlib import asynccontextmanager
 from typing import Any, Optional
+from uuid import UUID
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+import httpx
 from pydantic import BaseModel, Field
 
 from app import sms_gateway
 from app.asr import ASRError
 from app.config import get_settings
-from app.db import get_case, init_db, list_cases, save_case
+from app.db import UserProfile, get_case, get_engine, init_db, list_cases, save_case
 from app.extract import ExtractionError
 from app.pipeline import (
     EmptyHandoverError,
@@ -31,6 +34,7 @@ from app.schema import (
     VitalsPatchRequest,
     utc_now_iso,
 )
+from sqlmodel import Session, select
 
 
 class ConnectionHub:
@@ -41,14 +45,14 @@ class ConnectionHub:
         self.emt_clients: dict[str, set[WebSocket]] = {}
 
     async def connect_er(self, ws: WebSocket) -> None:
-        await ws.accept()
+        await ws.accept(subprotocol="bearer")
         self.er_clients.add(ws)
 
     def disconnect_er(self, ws: WebSocket) -> None:
         self.er_clients.discard(ws)
 
     async def connect_emt(self, case_id: str, ws: WebSocket) -> None:
-        await ws.accept()
+        await ws.accept(subprotocol="bearer")
         self.emt_clients.setdefault(case_id, set()).add(ws)
 
     def disconnect_emt(self, case_id: str, ws: WebSocket) -> None:
@@ -109,6 +113,96 @@ app.add_middleware(
 )
 
 
+async def _authenticate_token(token: str) -> str:
+    """Validate a Supabase access token and return the assigned portal role."""
+    settings = get_settings()
+    if not settings.supabase_url or not settings.supabase_anon_key:
+        raise HTTPException(status_code=503, detail="Supabase authentication is not configured")
+
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.get(
+                f"{settings.supabase_url.rstrip('/')}/auth/v1/user",
+                headers={
+                    "apikey": settings.supabase_anon_key,
+                    "Authorization": f"Bearer {token}",
+                },
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail="Unable to verify sign-in with Supabase") from exc
+
+    if response.status_code in (401, 403):
+        raise HTTPException(status_code=401, detail="Sign-in is expired or invalid")
+    if response.is_error:
+        raise HTTPException(status_code=503, detail="Supabase sign-in verification failed")
+
+    try:
+        user_data = response.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail="Invalid response from Supabase sign-in verification") from exc
+    email = user_data.get("email") if isinstance(user_data, dict) else None
+    confirmed_at = user_data.get("email_confirmed_at") if isinstance(user_data, dict) else None
+    if isinstance(email, str) and email.strip().lower() in settings.admin_email_list:
+        if not confirmed_at:
+            raise HTTPException(status_code=403, detail="Admin email must be confirmed")
+        return "admin"
+
+    user_id = user_data.get("id") if isinstance(user_data, dict) else None
+    try:
+        auth_user_id = UUID(user_id)
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise HTTPException(status_code=403, detail="This account has no valid user profile") from exc
+
+    with Session(get_engine()) as session:
+        profile = session.get(UserProfile, auth_user_id)
+    if not profile:
+        raise HTTPException(status_code=403, detail="This account has no portal profile")
+    if profile.portal_role not in ("emt", "er"):
+        raise HTTPException(status_code=403, detail="This account has an invalid portal role")
+    if profile.status != "approved":
+        raise HTTPException(status_code=403, detail="ER access is pending administrator approval")
+    return profile.portal_role
+
+
+def _required_portal(path: str, method: str) -> Optional[str]:
+    if path.startswith("/api/admin/"):
+        return "admin"
+    if path == "/api/me" or (method == "GET" and path.startswith("/api/cases/")):
+        return None
+    if method == "GET" and path == "/api/cases":
+        return "er"
+    if path == "/api/sms/ingest" or path.endswith("/checklist") or path.endswith("/bay-ready"):
+        return "er"
+    return "emt"
+
+
+@app.middleware("http")
+async def require_signed_in_portal(request: Request, call_next):
+    path = request.url.path
+    if (
+        request.method == "OPTIONS"
+        or not path.startswith("/api/")
+        or path.startswith("/api/sms/webhook")
+    ):
+        return await call_next(request)
+
+    authorization = request.headers.get("authorization", "")
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return JSONResponse({"detail": "Sign-in required"}, status_code=401)
+
+    try:
+        role = await _authenticate_token(token.strip())
+    except HTTPException as exc:
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+    required_role = _required_portal(path, request.method)
+    if required_role and role != required_role:
+        return JSONResponse({"detail": f"{required_role.upper()} portal access required"}, status_code=403)
+    request.state.portal_role = role
+    return await call_next(request)
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
     s = get_settings()
@@ -119,6 +213,42 @@ def health() -> dict[str, Any]:
         "local_asr_fallback": s.enable_local_asr_fallback,
         "mock_ai_fallback": s.mock_ai_fallback,
     }
+
+
+@app.get("/api/me")
+def current_user(request: Request) -> dict[str, str]:
+    return {"role": request.state.portal_role}
+
+
+@app.get("/api/admin/pending-er-users")
+def list_pending_er_users() -> list[dict[str, str]]:
+    with Session(get_engine()) as session:
+        profiles = session.exec(
+            select(UserProfile)
+            .where(UserProfile.portal_role == "er", UserProfile.status == "pending")
+            .order_by(UserProfile.email)
+        ).all()
+    return [
+        {"user_id": str(profile.user_id), "email": profile.email, "status": profile.status}
+        for profile in profiles
+    ]
+
+
+@app.post("/api/admin/users/{user_id}/approve")
+def approve_er_user(user_id: UUID) -> dict[str, str]:
+    with Session(get_engine()) as session:
+        profile = session.get(UserProfile, user_id)
+        if not profile:
+            raise HTTPException(status_code=404, detail="User profile not found")
+        if profile.portal_role != "er":
+            raise HTTPException(status_code=400, detail="Only ER users can be approved here")
+        if profile.status != "pending":
+            raise HTTPException(status_code=409, detail="ER user is not pending approval")
+        profile.status = "approved"
+        session.add(profile)
+        session.commit()
+        session.refresh(profile)
+    return {"user_id": str(profile.user_id), "email": profile.email, "status": profile.status}
 
 
 @app.get("/api/cases", response_model=list[CasePayload])
@@ -371,6 +501,15 @@ async def sms_webhook(request: Request) -> dict[str, Any]:
 
 @app.websocket("/ws/er")
 async def ws_er(websocket: WebSocket) -> None:
+    token = next((p for p in websocket.scope.get("subprotocols", []) if p != "bearer"), "")
+    try:
+        role = await _authenticate_token(token)
+    except HTTPException as exc:
+        await websocket.close(code=4401 if exc.status_code == 401 else 4403)
+        return
+    if role != "er":
+        await websocket.close(code=4403)
+        return
     await hub.connect_er(websocket)
     try:
         while True:
@@ -381,10 +520,18 @@ async def ws_er(websocket: WebSocket) -> None:
 
 @app.websocket("/ws/emt/{case_id}")
 async def ws_emt(websocket: WebSocket, case_id: str) -> None:
+    token = next((p for p in websocket.scope.get("subprotocols", []) if p != "bearer"), "")
+    try:
+        role = await _authenticate_token(token)
+    except HTTPException as exc:
+        await websocket.close(code=4401 if exc.status_code == 401 else 4403)
+        return
+    if role != "emt":
+        await websocket.close(code=4403)
+        return
     await hub.connect_emt(case_id, websocket)
     try:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
         hub.disconnect_emt(case_id, websocket)
-

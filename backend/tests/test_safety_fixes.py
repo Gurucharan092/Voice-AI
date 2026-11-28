@@ -56,7 +56,11 @@ def _empty(transcript):
 def test_empty_handover_is_rejected_and_creates_no_case():
     with TestClient(app) as client:
         with patch("app.pipeline.extract_atmist", new=AsyncMock(return_value=_empty("uh 22"))):
-            r = client.post("/api/handover/text", json={"transcript": "uh 22", "mode": "initial"})
+            r = client.post(
+                "/api/handover/text",
+                json={"transcript": "uh 22", "mode": "initial"},
+                headers={"Authorization": "Bearer emt-test-token"},
+            )
         assert r.status_code == 422
         assert "Didn't catch a handover" in r.json()["detail"]
-        assert client.get("/api/cases").json() == []
+        assert client.get("/api/cases", headers={"Authorization": "Bearer er-test-token"}).json() == []

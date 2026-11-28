@@ -18,6 +18,7 @@ import { fetchCases, ingestSmsPacket, markBayReady, toggleChecklistItem } from '
 import { playErChime, unlockAudio } from '../lib/audio';
 import { useCaseSocket } from '../hooks/useCaseSocket';
 import type { CasePayload } from '../types/handover';
+import SignOutButton from '../auth/SignOutButton';
 
 const ESI_COLORS: Record<number, string> = {
   1: 'bg-rose-600 text-white border-rose-400',
@@ -192,6 +193,7 @@ export default function ErPage() {
             <QrCode className="w-4 h-4" />
             Open /emt QR
           </button>
+          <SignOutButton />
         </div>
       </header>
 
@@ -658,4 +660,3 @@ export default function ErPage() {
     </div>
   );
 }
-

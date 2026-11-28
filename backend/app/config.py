@@ -20,7 +20,10 @@ class Settings(BaseSettings):
     gemini_llm_model: str = "gemini-3.5-flash-lite"  # 2.5-flash-lite is retired for new keys
 
     database_url: str = "sqlite:///./goldenhour.db"
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174"
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    admin_user_emails: str = ""
     request_timeout_sec: float = 12.0  # legacy; kept for older .env files
     # Per-provider budgets. Worst case (every provider times out once) stays under the phone's
     # 30 s upload limit: ASR 8 + 8 (Groq, Gemini) + extraction 6 + 6 (Groq, Gemini) = 28 s.
@@ -36,6 +39,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def admin_email_list(self) -> set[str]:
+        return {email.strip().lower() for email in self.admin_user_emails.split(",") if email.strip()}
 
 
 _cached_settings: Settings | None = None

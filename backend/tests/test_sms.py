@@ -99,18 +99,27 @@ def test_sms_ingest_updates_existing_case_instead_of_duplicating():
     from fastapi.testclient import TestClient
     from app.main import app
 
+    er_auth = {"Authorization": "Bearer er-test-token"}
     with TestClient(app) as client:
-        first = client.post("/api/sms/ingest", json={"packet": "GH1|M48|CHEST_PAIN_30M|BP90/60|HR118|ESI1|ETA7M"})
+        first = client.post(
+            "/api/sms/ingest",
+            json={"packet": "GH1|M48|CHEST_PAIN_30M|BP90/60|HR118|ESI1|ETA7M"},
+            headers=er_auth,
+        )
         assert first.status_code == 200
         case_id = first.json()["case"]["id"]
-        n_before = len(client.get("/api/cases").json())
+        n_before = len(client.get("/api/cases", headers=er_auth).json())
 
         ref = "#" + case_id.removeprefix("GH-")
-        second = client.post("/api/sms/ingest", json={"packet": f"GH1|M48|CHEST_PAIN_30M|BP78/50|HR124|ESI1|ETA4M|{ref}"})
+        second = client.post(
+            "/api/sms/ingest",
+            json={"packet": f"GH1|M48|CHEST_PAIN_30M|BP78/50|HR124|ESI1|ETA4M|{ref}"},
+            headers=er_auth,
+        )
         assert second.status_code == 200
         body = second.json()["case"]
         assert body["id"] == case_id
         assert body["atmist"]["vitals"]["sbp"] == 78
         assert body["atmist"]["eta_min"] == 4
         assert body["timeline"][-1]["source"] == "sms"
-        assert len(client.get("/api/cases").json()) == n_before
+        assert len(client.get("/api/cases", headers=er_auth).json()) == n_before

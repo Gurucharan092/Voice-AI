@@ -10,6 +10,7 @@ if str(BACKEND_ROOT) not in sys.path:
 
 import app.db as db_module
 from app.config import get_settings
+import app.main as main_module
 
 
 @pytest.fixture(autouse=True)
@@ -19,9 +20,17 @@ def isolated_db(tmp_path, monkeypatch):
     get_settings.cache_clear()
     db_module._engine = None
     db_module.init_db()
+
+    async def authenticate_test_token(token: str) -> str:
+        roles = {"emt-test-token": "emt", "er-test-token": "er", "admin-test-token": "admin"}
+        if token not in roles:
+            from fastapi import HTTPException
+            raise HTTPException(status_code=401, detail="Invalid test token")
+        return roles[token]
+
+    monkeypatch.setattr(main_module, "_authenticate_token", authenticate_test_token)
     yield
     if db_module._engine is not None:
         db_module._engine.dispose()
         db_module._engine = None
     get_settings.cache_clear()
-

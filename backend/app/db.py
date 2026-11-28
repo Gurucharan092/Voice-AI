@@ -2,6 +2,7 @@
 
 import json
 from typing import Optional
+from uuid import UUID
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 from sqlalchemy import event
 
@@ -31,6 +32,15 @@ class AuditRow(SQLModel, table=True):
     raw_llm_json: Optional[str] = None
     validated_json: Optional[str] = None
     provider: Optional[str] = None
+
+
+class UserProfile(SQLModel, table=True):
+    __tablename__ = "user_profiles"
+
+    user_id: UUID = Field(primary_key=True)
+    email: str
+    portal_role: str
+    status: str
 
 
 _engine = None
@@ -65,6 +75,11 @@ def get_engine():
 def init_db() -> None:
     engine = get_engine()
     SQLModel.metadata.create_all(engine)
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as connection:
+            connection.exec_driver_sql("ALTER TABLE cases ENABLE ROW LEVEL SECURITY")
+            connection.exec_driver_sql("ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY")
+            connection.exec_driver_sql("ALTER TABLE user_profiles ENABLE ROW LEVEL SECURITY")
 
 
 def save_case(case: CasePayload) -> None:
@@ -131,4 +146,3 @@ def log_audit(
             )
         )
         session.commit()
-

@@ -29,6 +29,7 @@ import { detectRecorderFormat, speakPrompt, speakText, unlockAudio } from '../li
 import { buildSmsHref, encodeSmsPacket, erSmsNumberConfigured } from '../lib/sms';
 import { useCaseSocket } from '../hooks/useCaseSocket';
 import type { AvpuCode, CasePayload, FollowUpPrompt, Readback } from '../types/handover';
+import SignOutButton from '../auth/SignOutButton';
 
 type RecordIntent = 'initial' | 'answer' | 'update' | 'confirm';
 type ConnStatus = 'idle' | 'recording' | 'processing' | 'retrying' | 'offline';
@@ -539,6 +540,7 @@ export default function EmtPage() {
             {isOnline && status !== 'offline' ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
             {isOnline && status !== 'offline' ? 'Online' : 'Offline 2G'}
           </span>
+          <SignOutButton />
         </div>
       </header>
 
