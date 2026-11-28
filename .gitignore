@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.db
+*.db-shm
+*.db-wal
+.pytest_cache/
+
+# Environment files
+.env
+backend/.env
+frontend/.env
+frontend/.env.local
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+.vite/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
+
+
+# Backups of files replaced by automated fixes
+_backup_*/
+
+# Phase 9 generated audio (large; regenerate with backend/scripts)
+test-audio/noisy/
+test-audio/.asr_cache.json

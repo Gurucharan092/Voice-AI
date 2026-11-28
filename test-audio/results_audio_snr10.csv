@@ -1,0 +1,111 @@
+id,lang,script,asr_provider,llm_provider,asr_ms,extract_ms,total_ms,fields_checked,fields_correct,wrong,hallucinated,flags,news2,pred_esi,exp_esi,esi_match,error,transcript
+TA-01,ta-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),496,673,1169,7,7,,,0,6,1,1,True,,"48-year-old male, severe chest pain 30 minutes-aa irukku, heavy sweating, BP 90 by 60, pulse 118, SpO2 94, aspirin kuduthutu, 7 minutes-la vandhuduvom."
+TA-02,ta-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),488,546,1034,8,8,,,0,0,2,2,True,,"60 female, left side kaikal veil seyaala 40 minutes-aa irukku, speech slurred, BP 180 by 100, pulse 88, sugar 240, alerta irukkaunga, 10 minutes-la vandhudom."
+TA-03,ta-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),496,671,1167,8,8,,,0,14,1,1,True,,"25 male bike accident, head injury, unresponsive irukkan, BP 82 by 50, pulse 132, SpO2 89, oxygen kuduthutom, ETA 6 minutes."
+TA-04,ta-en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 7163, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+TA-05,ta-en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 7027, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+TA-06,ta-en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6914, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+TA-07,ta-en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6804, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+TA-08,ta-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+TA-09,ta-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+TA-10,ta-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+HI-01,hi-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+HI-02,hi-en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6286, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+HI-03,hi-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+HI-04,hi-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+HI-05,hi-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+HI-06,hi-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+HI-07,hi-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),481,806,1287,8,8,,,0,1,3,3,True,,"23 female, bike se gir gai, left leg fracture, BP 114 by 72, pulse 98, SpO2 98, alert, ETA 12 minutes."
+HI-08,hi-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+HI-09,hi-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+HI-10,hi-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+EN-01,en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),484,1100,1584,7,7,,,0,7,1,1,True,,"51-year-old male, crushing chest pain for 20 minutes, diaphoretic, BP 86 over 54, HR 120, Spo2 93, aspirin given, ETA 5 minutes."
+EN-02,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+EN-03,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+EN-04,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+EN-05,en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 7037, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+EN-06,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+EN-07,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+EN-08,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+EN-09,en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6620, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+EN-10,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+OM-01,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+OM-02,ta-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+OM-03,hi-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",

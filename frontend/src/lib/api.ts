@@ -1,0 +1,244 @@
+import type { CasePayload, HandoverResponse } from '../types/handover';
+
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || '';
+
+export function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
+export function wsUrl(path: string): string {
+  const configuredWs = (import.meta.env.VITE_WS_URL as string | undefined)?.replace(/\/$/, '');
+  if (configuredWs) return `${configuredWs}${path}`;
+  if (API_BASE) {
+    return `${API_BASE.replace(/^http/, 'ws')}${path}`;
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}${path}`;
+}
+
+/**
+ * Speech-to-text + extraction can take several seconds, and the backend may try a second provider.
+ * The backend's worst case is about 28 s (see backend/app/config.py), so the phone waits 30 s.
+ */
+export const PIPELINE_TIMEOUT_MS = 30000;
+
+export class RequestTimeoutError extends Error {
+  constructor(message = 'Request timed out') {
+    super(message);
+    this.name = 'RequestTimeoutError';
+  }
+}
+
+async function fetchWithTimeout(input: string, init: RequestInit, timeoutMs = 4000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new RequestTimeoutError();
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function parseJsonOrThrow<T>(resp: Response): Promise<T> {
+  if (!resp.ok) {
+    const text = await resp.text();
+    let message = text || `HTTP ${resp.status}`;
+    try {
+      const parsed = JSON.parse(text) as { detail?: string };
+      if (parsed.detail) message = parsed.detail;
+    } catch {
+      // Keep raw text when response is not JSON
+    }
+    throw new Error(message);
+  }
+  return (await resp.json()) as T;
+}
+
+export interface HealthStatus {
+  status: string;
+  groq_configured: boolean;
+  gemini_configured: boolean;
+  local_asr_fallback: boolean;
+  mock_ai_fallback: boolean;
+}
+
+export async function fetchHealth(): Promise<HealthStatus> {
+  const resp = await fetchWithTimeout(apiUrl('/health'), { method: 'GET' }, 4000);
+  return parseJsonOrThrow<HealthStatus>(resp);
+}
+
+/** True only when the backend answers /health within 4 s: the real test for "go to SMS". */
+export async function backendReachable(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
+  try {
+    await fetchHealth();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function uploadHandover(
+  audio: Blob,
+  filename: string,
+  timeoutMs = PIPELINE_TIMEOUT_MS,
+  transcriptHint?: string,
+): Promise<HandoverResponse> {
+  const form = new FormData();
+  form.append('audio', audio, filename);
+  if (transcriptHint?.trim()) form.append('transcript_hint', transcriptHint.trim());
+  const resp = await fetchWithTimeout(apiUrl('/api/handover'), { method: 'POST', body: form }, timeoutMs);
+  return parseJsonOrThrow<HandoverResponse>(resp);
+}
+
+export async function uploadFollowupAnswer(
+  caseId: string,
+  audio: Blob,
+  filename: string,
+  questionId?: string,
+  timeoutMs = PIPELINE_TIMEOUT_MS,
+  transcriptHint?: string,
+): Promise<HandoverResponse> {
+  const form = new FormData();
+  form.append('audio', audio, filename);
+  if (questionId) form.append('question_id', questionId);
+  if (transcriptHint?.trim()) form.append('transcript_hint', transcriptHint.trim());
+  const resp = await fetchWithTimeout(
+    apiUrl(`/api/handover/${caseId}/answer`),
+    { method: 'POST', body: form },
+    timeoutMs,
+  );
+  return parseJsonOrThrow<HandoverResponse>(resp);
+}
+
+export async function uploadEnrouteUpdate(
+  caseId: string,
+  audio: Blob,
+  filename: string,
+  timeoutMs = PIPELINE_TIMEOUT_MS,
+  transcriptHint?: string,
+): Promise<HandoverResponse> {
+  const form = new FormData();
+  form.append('audio', audio, filename);
+  if (transcriptHint?.trim()) form.append('transcript_hint', transcriptHint.trim());
+  const resp = await fetchWithTimeout(
+    apiUrl(`/api/handover/${caseId}/update`),
+    { method: 'POST', body: form },
+    timeoutMs,
+  );
+  return parseJsonOrThrow<HandoverResponse>(resp);
+}
+
+/** Spoken reply to the vitals read-back: "correct" or the right value */
+export async function uploadReadbackReply(
+  caseId: string,
+  audio: Blob,
+  filename: string,
+  timeoutMs = PIPELINE_TIMEOUT_MS,
+  transcriptHint?: string,
+): Promise<HandoverResponse> {
+  const form = new FormData();
+  form.append('audio', audio, filename);
+  if (transcriptHint?.trim()) form.append('transcript_hint', transcriptHint.trim());
+  const resp = await fetchWithTimeout(
+    apiUrl(`/api/handover/${caseId}/confirm`),
+    { method: 'POST', body: form },
+    timeoutMs,
+  );
+  return parseJsonOrThrow<HandoverResponse>(resp);
+}
+
+/** One-tap "vitals correct" */
+export async function confirmVitalsTap(caseId: string): Promise<HandoverResponse> {
+  const resp = await fetchWithTimeout(apiUrl(`/api/cases/${caseId}/confirm-vitals`), { method: 'POST' }, 5000);
+  return parseJsonOrThrow<HandoverResponse>(resp);
+}
+
+export async function submitTextHandover(payload: {
+  transcript: string;
+  case_id?: string | null;
+  mode?: 'initial' | 'answer' | 'update' | 'confirm';
+  question_id?: string | null;
+}): Promise<HandoverResponse> {
+  const resp = await fetchWithTimeout(
+    apiUrl('/api/handover/text'),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    PIPELINE_TIMEOUT_MS,
+  );
+  return parseJsonOrThrow<HandoverResponse>(resp);
+}
+
+export async function patchVitals(
+  caseId: string,
+  payload: { vitals?: Record<string, unknown>; eta_min?: number | null },
+): Promise<HandoverResponse> {
+  const resp = await fetchWithTimeout(
+    apiUrl(`/api/cases/${caseId}/vitals`),
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    5000,
+  );
+  return parseJsonOrThrow<HandoverResponse>(resp);
+}
+
+export async function fetchCases(): Promise<CasePayload[]> {
+  const resp = await fetchWithTimeout(apiUrl('/api/cases'), { method: 'GET' }, 5000);
+  return parseJsonOrThrow<CasePayload[]>(resp);
+}
+
+export async function fetchCase(caseId: string): Promise<CasePayload> {
+  const resp = await fetchWithTimeout(apiUrl(`/api/cases/${caseId}`), { method: 'GET' }, 5000);
+  return parseJsonOrThrow<CasePayload>(resp);
+}
+
+export async function toggleChecklistItem(caseId: string, itemId: string, checked: boolean): Promise<CasePayload> {
+  const resp = await fetchWithTimeout(
+    apiUrl(`/api/cases/${caseId}/checklist`),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ item_id: itemId, checked }),
+    },
+    5000,
+  );
+  return parseJsonOrThrow<CasePayload>(resp);
+}
+
+export async function markBayReady(caseId: string, bayNumber: string): Promise<CasePayload> {
+  const resp = await fetchWithTimeout(
+    apiUrl(`/api/cases/${caseId}/bay-ready`),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bay_number: bayNumber }),
+    },
+    5000,
+  );
+  return parseJsonOrThrow<CasePayload>(resp);
+}
+
+export async function ingestSmsPacket(packet: string): Promise<HandoverResponse> {
+  const resp = await fetchWithTimeout(
+    apiUrl('/api/sms/ingest'),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ packet }),
+    },
+    5000,
+  );
+  return parseJsonOrThrow<HandoverResponse>(resp);
+}
+

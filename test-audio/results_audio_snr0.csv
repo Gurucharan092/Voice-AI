@@ -1,0 +1,82 @@
+id,lang,script,asr_provider,llm_provider,asr_ms,extract_ms,total_ms,fields_checked,fields_correct,wrong,hallucinated,flags,news2,pred_esi,exp_esi,esi_match,error,transcript
+TA-01,ta-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),509,464,973,7,7,,,0,6,1,1,True,,"48-year-old male, severe chest pain 30 minutes-aa irukku, heavy sweating, BP 90 by 60, pulse 118, SpO2 94, aspirin kuduthutu, 7 minutes-la vandhuduvom."
+TA-02,ta-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),870,1296,2166,8,8,,,0,0,2,2,True,,"60 female, left side kaikal veil seyaala 40 minutes-aa irukku, speech slurred, BP 180 by 100, pulse 88, sugar 240, alerta irukkaunga, 10 minutes-la vandhudom."
+TA-03,ta-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),1479,802,2281,8,8,,,0,14,1,1,True,,"25 male bike accident, head injury, unresponsive-aa irukkaan, BP 82 by 50, pulse 132, SpO2 89, oxygen kuduthutom, ETA 6 minutes."
+TA-04,ta-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),511,840,1351,8,8,,,0,8,2,2,True,,"55 male, moochu vida kashtam, 2 hours-aa irukku, wheezing, BP 130 by 80, pulse 112, RR 28, SpO2 88, nebulizer kuduthutom, 5 minutes-la vandhuduvom."
+TA-05,ta-en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6281, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+TA-06,ta-en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6042, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+TA-07,ta-en,,,,,,,,,,,,,,,,"; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+TA-08,ta-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),500,936,1436,8,7,"{""age"": 50}",,0,1,2,2,True,,"50 to female, chest tightness 20 minutes-aa irukku, BP 140 by 90, pulse 104, SpO2 96, alert, aspirin kuduthutom, 9 minutes-la vandhuduvom."
+TA-09,ta-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),850,525,1375,7,7,,,0,8,1,1,True,,"42 male, lori crash, abdomen bleeding, BP 84 by 50, pulse 128, SpO2 91, saline start, panitom, ETA 4 minutes."
+TA-10,ta-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),5535,789,6324,9,9,,,0,0,4,4,True,,"29 female, minor ankle sprain, BP 116 by 76, pulse 78, RR 16, SpO2 99, alert, 14 minutes-la vandhudom."
+HI-01,hi-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),2922,559,3481,7,7,,,0,7,1,1,True,,"54 male, seene mein teiz dar 25 minutes se hai, pasina a raha hai, BP 88 by 58, pulse 122, SpO2 93, aspirin dadia, 6 minute mein pahunch rahe hai."
+HI-02,hi-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),1068,999,2067,8,8,,,0,0,2,2,True,,"62 female, left side weakness or slurred speech 45 minutes se hai, BP 170 by 95, pulse 88, sugar 250, alert hai, 10 minute mein pahunch rahe hai."
+HI-03,hi-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),521,868,1389,8,8,,,0,14,1,1,True,,"31 male, road accident, behosh hai, unresponsive, BP 76 by 48, pulse 136, SpO2 86, oxygen chaaloo hai, ETA 5 minutes."
+HI-04,hi-en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 7620, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+HI-05,hi-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+HI-06,hi-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+HI-07,hi-en,,,,,,,,,,,,,,,,"; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+HI-08,hi-en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),6886,1166,8052,8,8,,,0,1,2,2,True,,"58 male, chest pain 15 minutes se hai, BP 148 by 92, pulse 96, SpO2 97, alert, aspirin dya hai, 9 minutes mein pahunchenge."
+HI-09,hi-en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6764, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+HI-10,hi-en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6607, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+EN-01,en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6470, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+EN-02,en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6339, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+EN-03,en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6212, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",
+EN-04,en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),8516,721,9237,8,8,,,0,10,2,2,True,,"44 female acute asthma exacerbation, severe dyspnea, RR 28, Spo2 89 on oxygen, HR 124, BP 132 over 82, nebulizer running, ETA 6 minutes."
+EN-05,en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),515,1023,1538,8,8,,,0,2,4,3,False,,"33 male, right lower quadrant abdominal pain 6 hours, BP 118 over 74, HR 96, temp 38.4, alert, 4 axes established, ETA 10 minutes."
+EN-06,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+EN-07,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+EN-08,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+EN-09,en,latin,groq-whisper,groq:openai/gpt-oss-20b (attempt 1),489,885,1374,8,8,,,0,0,3,3,True,,"45 male, fall from ladder, closed wrist fracture, BP 126 over 78, HR 86, Spo2 99, alert, splinted, ETA 12 minutes."
+EN-10,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+OM-01,en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+OM-02,ta-en,,,,,,,,,,,,,,,,"Groq Whisper HTTP 429: {""error"":{""message"":""Rate limit reached for model `whisper-large-v3-turbo` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on requests per minute (RPM): Limit 20, Used 20, Re; Gemini Audio HTTP 429: {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You ",
+OM-03,hi-en,,,,,,,,,,,,,,,,"groq attempt 1: Groq Llama HTTP 429: {""error"":{""message"":""Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01m8f53c2beeery9xn1qmbf8w1` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6465, Requ; gemini: Gemini Flash HTTP 429: {
+  ""error"": {
+    ""code"": 429",

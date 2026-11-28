@@ -1,0 +1,153 @@
+[
+  {
+    "name": "blueprint_sample",
+    "atmist": {
+      "age": 48,
+      "sex": "M",
+      "time_of_onset_min": 30,
+      "mechanism_or_complaint": "chest pain",
+      "injuries_findings": [],
+      "vitals": {
+        "sbp": 90,
+        "dbp": 60,
+        "hr": 118,
+        "rr": null,
+        "spo2": 94,
+        "on_oxygen": null,
+        "temp_c": null,
+        "avpu": null,
+        "gcs": null,
+        "glucose_mgdl": null
+      },
+      "treatments": [
+        "aspirin"
+      ],
+      "allergies": null,
+      "eta_min": 7,
+      "language_detected": null
+    },
+    "esi": 1,
+    "case_id": null,
+    "packet": "GH1|M48|CHEST_PAIN_30M|BP90/60|HR118|SPO94|ASPIRIN|ESI1|ETA7M"
+  },
+  {
+    "name": "with_case_ref",
+    "atmist": {
+      "age": 60,
+      "sex": "F",
+      "time_of_onset_min": 40,
+      "mechanism_or_complaint": "suspected stroke",
+      "injuries_findings": [],
+      "vitals": {
+        "sbp": 180,
+        "dbp": 100,
+        "hr": 88,
+        "rr": null,
+        "spo2": null,
+        "on_oxygen": null,
+        "temp_c": null,
+        "avpu": "A",
+        "gcs": null,
+        "glucose_mgdl": null
+      },
+      "treatments": [],
+      "allergies": null,
+      "eta_min": 10,
+      "language_detected": null
+    },
+    "esi": 2,
+    "case_id": "GH-4F7A21",
+    "packet": "GH1|F60|SUSPECTED_STROKE_40M|BP180/100|HR88|AVPUA|ESI2|ETA10M|#4F7A21"
+  },
+  {
+    "name": "unknown_age_sex",
+    "atmist": {
+      "age": null,
+      "sex": null,
+      "time_of_onset_min": null,
+      "mechanism_or_complaint": "emergency handover",
+      "injuries_findings": [],
+      "vitals": {
+        "sbp": null,
+        "dbp": null,
+        "hr": 130,
+        "rr": 28,
+        "spo2": 88,
+        "on_oxygen": null,
+        "temp_c": null,
+        "avpu": null,
+        "gcs": null,
+        "glucose_mgdl": null
+      },
+      "treatments": [],
+      "allergies": null,
+      "eta_min": null,
+      "language_detected": null
+    },
+    "esi": 2,
+    "case_id": null,
+    "packet": "GH1|U?|EMERGENCY_HANDOVER|HR130|SPO88|RR28|ESI2"
+  },
+  {
+    "name": "long_trimmed",
+    "atmist": {
+      "age": 75,
+      "sex": "F",
+      "time_of_onset_min": 120,
+      "mechanism_or_complaint": "severe multi-system high speed motorcycle trauma with airway compromise",
+      "injuries_findings": [],
+      "vitals": {
+        "sbp": 80,
+        "dbp": 50,
+        "hr": 135,
+        "rr": 28,
+        "spo2": 88,
+        "on_oxygen": null,
+        "temp_c": null,
+        "avpu": "P",
+        "gcs": null,
+        "glucose_mgdl": null
+      },
+      "treatments": [
+        "tranexamic acid and large bore IV normal saline"
+      ],
+      "allergies": null,
+      "eta_min": 12,
+      "language_detected": null
+    },
+    "esi": 1,
+    "case_id": "GH-ZZ9Y8X",
+    "packet": "GH1|F75|SEVERE_MULTI_SYSTE_120M|BP80/50|HR135|SPO88|RR28|AVPUP|TRANEXAMIC_ACI|ESI1|ETA12M|#ZZ9Y8X"
+  },
+  {
+    "name": "sbp_only_unresponsive",
+    "atmist": {
+      "age": 25,
+      "sex": "M",
+      "time_of_onset_min": null,
+      "mechanism_or_complaint": "head injury RTA",
+      "injuries_findings": [],
+      "vitals": {
+        "sbp": 82,
+        "dbp": null,
+        "hr": null,
+        "rr": null,
+        "spo2": null,
+        "on_oxygen": null,
+        "temp_c": null,
+        "avpu": "U",
+        "gcs": null,
+        "glucose_mgdl": null
+      },
+      "treatments": [
+        "oxygen"
+      ],
+      "allergies": null,
+      "eta_min": 6,
+      "language_detected": null
+    },
+    "esi": 1,
+    "case_id": "GH-00AB12",
+    "packet": "GH1|M25|HEAD_INJURY_RTA|BP82|AVPUU|OXYGEN|ESI1|ETA6M|#00AB12"
+  }
+]

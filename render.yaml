@@ -1,0 +1,24 @@
+# Render blueprint for the backend (Dashboard -> New -> Blueprint -> pick this repo).
+# Set the secret values in the Render dashboard; they are never committed.
+services:
+  - type: web
+    name: goldenhour-voice-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DATABASE_URL        # Supabase Postgres URI; SQLite on Render is wiped on every restart
+        sync: false
+      - key: CORS_ORIGINS        # e.g. https://goldenhour-voice.vercel.app
+        sync: false
+      - key: MOCK_AI_FALLBACK
+        value: "false"

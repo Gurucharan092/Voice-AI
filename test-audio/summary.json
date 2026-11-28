@@ -1,0 +1,126 @@
+{
+  "text": {
+    "label": "text",
+    "case_set": "all",
+    "run_at": "2026-11-28T16:55:16+00:00",
+    "cases": 33,
+    "errors": 0,
+    "field_accuracy_pct": 100.0,
+    "field_accuracy_by_lang_pct": {
+      "en": 100.0,
+      "hi-en": 100.0,
+      "ta-en": 100.0
+    },
+    "esi_match": "32/32",
+    "cases_with_hallucinated_vitals": 0,
+    "median_ms": 949,
+    "p90_ms": 1749,
+    "transcript_scripts": {},
+    "providers": [
+      "text | groq:openai/gpt-oss-20b (attempt 1)"
+    ]
+  },
+  "audio": {
+    "label": "audio",
+    "case_set": "all",
+    "run_at": "2026-11-28T17:04:47+00:00",
+    "cases": 33,
+    "errors": 0,
+    "field_accuracy_pct": 100.0,
+    "field_accuracy_by_lang_pct": {
+      "en": 100.0,
+      "hi-en": 100.0,
+      "ta-en": 100.0
+    },
+    "esi_match": "32/32",
+    "cases_with_hallucinated_vitals": 0,
+    "median_ms": 1270,
+    "p90_ms": 1421,
+    "transcript_scripts": {
+      "latin": 33
+    },
+    "providers": [
+      "groq-whisper (cached) | groq:openai/gpt-oss-20b (attempt 1)",
+      "groq-whisper | groq:openai/gpt-oss-20b (attempt 1)"
+    ]
+  },
+  "audio_snr10": {
+    "label": "audio_snr10",
+    "run_at": "2026-11-28T09:49:31+00:00",
+    "cases": 33,
+    "errors": 28,
+    "field_accuracy_pct": 100.0,
+    "field_accuracy_by_lang_pct": {
+      "en": 100.0,
+      "hi-en": 100.0,
+      "ta-en": 100.0
+    },
+    "esi_match": "5/5",
+    "cases_with_hallucinated_vitals": 0,
+    "median_ms": 1169,
+    "p90_ms": 1584,
+    "transcript_scripts": {
+      "latin": 5
+    },
+    "providers": [
+      "groq-whisper | groq:openai/gpt-oss-20b (attempt 1)"
+    ]
+  },
+  "audio_snr5": {
+    "label": "audio_snr5",
+    "case_set": "smoke",
+    "run_at": "2026-11-28T15:41:48+00:00",
+    "cases": 12,
+    "errors": 0,
+    "field_accuracy_pct": 100.0,
+    "field_accuracy_by_lang_pct": {
+      "en": 100.0,
+      "hi-en": 100.0,
+      "ta-en": 100.0
+    },
+    "esi_match": "12/12",
+    "cases_with_hallucinated_vitals": 0,
+    "median_ms": 3626,
+    "p90_ms": 5311,
+    "transcript_scripts": {
+      "latin": 12
+    },
+    "providers": [
+      "groq-whisper | groq:openai/gpt-oss-20b (attempt 1)"
+    ]
+  },
+  "audio_snr0": {
+    "label": "audio_snr0",
+    "run_at": "2026-11-28T09:52:32+00:00",
+    "cases": 33,
+    "errors": 19,
+    "field_accuracy_pct": 99.1,
+    "field_accuracy_by_lang_pct": {
+      "en": 100.0,
+      "hi-en": 100.0,
+      "ta-en": 98.2
+    },
+    "esi_match": "13/14",
+    "cases_with_hallucinated_vitals": 0,
+    "median_ms": 1802,
+    "p90_ms": 8052,
+    "transcript_scripts": {
+      "latin": 14
+    },
+    "providers": [
+      "groq-whisper | groq:openai/gpt-oss-20b (attempt 1)"
+    ]
+  },
+  "latency_wifi": {
+    "url": "http://localhost:8000",
+    "clip": "TA-01.mp3",
+    "runs": 5,
+    "failures": 0,
+    "median_ms": 1232,
+    "p90_ms": 1602,
+    "max_ms": 1602,
+    "providers": [
+      "groq-whisper | groq:openai/gpt-oss-20b (attempt 1)"
+    ]
+  }
+}

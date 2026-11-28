@@ -1,0 +1,62 @@
+"""Application configuration loaded from environment / .env with automatic mtime reload."""
+
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ENV_FILE_PATH = Path(__file__).resolve().parents[1] / ".env"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=str(ENV_FILE_PATH),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    groq_api_key: str = ""
+    gemini_api_key: str = ""
+    groq_asr_model: str = "whisper-large-v3-turbo"
+    groq_llm_model: str = "openai/gpt-oss-20b"
+    gemini_llm_model: str = "gemini-3.5-flash-lite"  # 2.5-flash-lite is retired for new keys
+
+    database_url: str = "sqlite:///./goldenhour.db"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    request_timeout_sec: float = 12.0  # legacy; kept for older .env files
+    # Per-provider budgets. Worst case (every provider times out once) stays under the phone's
+    # 30 s upload limit: ASR 8 + 8 (Groq, Gemini) + extraction 6 + 6 (Groq, Gemini) = 28 s.
+    asr_timeout_sec: float = 8.0
+    llm_timeout_sec: float = 6.0
+
+    enable_local_asr_fallback: bool = False
+    # Secret in the SMS gateway URL (/api/sms/webhook?token=...). Empty = webhook switched off.
+    sms_webhook_token: str = ""
+    local_whisper_model: str = "small"
+    mock_ai_fallback: bool = False
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+_cached_settings: Settings | None = None
+_cached_mtime: float | None = None
+
+
+def get_settings() -> Settings:
+    """Return Settings, automatically reloading if backend/.env is modified."""
+    global _cached_settings, _cached_mtime
+    current_mtime = ENV_FILE_PATH.stat().st_mtime if ENV_FILE_PATH.exists() else None
+    if _cached_settings is None or current_mtime != _cached_mtime:
+        _cached_settings = Settings()
+        _cached_mtime = current_mtime
+    return _cached_settings
+
+
+# Keep cache_clear compatibility for tests
+def _cache_clear() -> None:
+    global _cached_settings, _cached_mtime
+    _cached_settings = None
+    _cached_mtime = None
+
+
+get_settings.cache_clear = _cache_clear  # type: ignore[attr-defined]

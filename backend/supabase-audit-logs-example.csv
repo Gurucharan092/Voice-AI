@@ -1,0 +1,2 @@
+case_id,event_type,created_at,transcript,raw_llm_json,validated_json,provider
+EXAMPLE-CASE-001,example,2026-11-28T00:00:00+00:00,Synthetic demo record,"{}","{}","example"
