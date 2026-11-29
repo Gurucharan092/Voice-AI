@@ -20,8 +20,17 @@ export function wsUrl(path: string): string {
 /**
  * Speech-to-text + extraction can take several seconds, and the backend may try a second provider.
  * The backend's worst case is about 28 s (see backend/app/config.py), so the phone waits 30 s.
+ * Local AI (Ollama on CPU, timeout 90 s) needs longer, so the EMT screen raises this once /health
+ * reports local_llm. A live binding: callers read the current value at call time.
  */
-export const PIPELINE_TIMEOUT_MS = 30000;
+export const CLOUD_PIPELINE_TIMEOUT_MS = 30000;
+export const LOCAL_PIPELINE_TIMEOUT_MS = 120000;
+// eslint-disable-next-line import/no-mutable-exports
+export let PIPELINE_TIMEOUT_MS = CLOUD_PIPELINE_TIMEOUT_MS;
+
+export function applyPipelineTimeoutFor(health: HealthStatus | null): void {
+  PIPELINE_TIMEOUT_MS = health?.local_llm || health?.local_asr ? LOCAL_PIPELINE_TIMEOUT_MS : CLOUD_PIPELINE_TIMEOUT_MS;
+}
 
 export class RequestTimeoutError extends Error {
   constructor(message = 'Request timed out') {
@@ -72,6 +81,9 @@ export interface HealthStatus {
   local_asr_fallback: boolean;
   mock_ai_fallback: boolean;
   auth_mode?: 'demo' | 'supabase';
+  local_asr?: boolean;
+  local_llm?: boolean;
+  local_llm_model?: string | null;
 }
 
 export async function fetchHealth(): Promise<HealthStatus> {

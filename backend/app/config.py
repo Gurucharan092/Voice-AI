@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     asr_timeout_sec: float = 8.0
     llm_timeout_sec: float = 6.0
 
+    # Local LLM through Ollama's OpenAI-compatible API (docker-compose.local-ai.yml sets this).
+    # Empty = not used. Tried after Groq / Gemini, before the rule-based fallback.
+    ollama_base_url: str = ""
+    ollama_model: str = "qwen2.5:3b"
+    # CPU-only inference: ~13 s per extraction on an M2 inside Docker, so allow plenty of headroom.
+    ollama_timeout_sec: float = 90.0
+
     enable_local_asr_fallback: bool = False
     # Secret in the SMS gateway URL (/api/sms/webhook?token=...). Empty = webhook switched off.
     sms_webhook_token: str = ""
@@ -44,6 +51,10 @@ class Settings(BaseSettings):
         url = self.supabase_url.strip()
         key = self.supabase_anon_key.strip()
         return bool(url and key) and "your-project" not in url and not key.startswith("your-")
+
+    @property
+    def local_llm_configured(self) -> bool:
+        return bool(self.ollama_base_url.strip())
 
     @property
     def demo_auth_enabled(self) -> bool:

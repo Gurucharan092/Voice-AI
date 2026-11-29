@@ -1,5 +1,6 @@
 """FastAPI application entry point, REST routes, and WebSocket hub."""
 
+import asyncio
 from contextlib import asynccontextmanager
 from typing import Any, Optional
 from uuid import UUID
@@ -10,10 +11,10 @@ import httpx
 from pydantic import BaseModel, Field
 
 from app import sms_gateway
-from app.asr import ASRError
+from app.asr import ASRError, local_asr_available
 from app.config import get_settings
 from app.db import UserProfile, get_case, get_engine, init_db, list_cases, save_case
-from app.extract import ExtractionError
+from app.extract import ExtractionError, warm_up_local_llm
 from app.pipeline import (
     EmptyHandoverError,
     apply_vitals_patch,
@@ -88,17 +89,25 @@ class ConnectionHub:
 hub = ConnectionHub()
 
 
+async def _warm_up_local_ai() -> None:
+    """Load the local Whisper and Ollama models in the background, so the server answers /health
+    straight away and the first handover does not pay the model-loading time."""
+    s = get_settings()
+    if local_asr_available() and (not s.groq_api_key or s.groq_api_key.startswith("gsk_your_")):
+        try:
+            from app.asr import _get_local_whisper_model
+            await asyncio.to_thread(_get_local_whisper_model, s.local_whisper_model)
+        except Exception:
+            pass
+    await warm_up_local_llm()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
-    s = get_settings()
-    if s.enable_local_asr_fallback and (not s.groq_api_key or s.groq_api_key.startswith("gsk_your_")):
-        try:
-            from app.asr import _get_local_whisper_model
-            _get_local_whisper_model(s.local_whisper_model)
-        except Exception:
-            pass
+    warm_up = asyncio.create_task(_warm_up_local_ai())
     yield
+    warm_up.cancel()
 
 
 settings = get_settings()
@@ -220,6 +229,9 @@ def health() -> dict[str, Any]:
         "local_asr_fallback": s.enable_local_asr_fallback,
         "mock_ai_fallback": s.mock_ai_fallback,
         "auth_mode": "demo" if s.demo_auth_enabled else "supabase",
+        "local_asr": local_asr_available(),
+        "local_llm": s.local_llm_configured,
+        "local_llm_model": s.ollama_model if s.local_llm_configured else None,
     }
 
 

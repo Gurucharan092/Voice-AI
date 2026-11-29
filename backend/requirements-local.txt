@@ -1,0 +1,5 @@
+# Extra packages for the local-AI image (docker-compose.local-ai.yml builds with LOCAL_AI=true).
+# Not needed for the default no-key mode or the cloud (Groq / Gemini) mode.
+faster-whisper==1.2.1
+# av 15+ removed the metadata_errors option faster-whisper 1.2.1 passes to av.open()
+av==14.2.0

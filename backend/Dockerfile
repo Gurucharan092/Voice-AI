@@ -3,12 +3,24 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    # Where the local Whisper model is stored (baked into the image in local-AI mode)
+    HF_HOME=/models/hf
 
 WORKDIR /app
 
-COPY requirements.txt .
+COPY requirements.txt requirements-local.txt ./
 RUN pip install -r requirements.txt
+
+# Local-AI mode (docker-compose.local-ai.yml sets LOCAL_AI=true): install faster-whisper and
+# download the Whisper model at build time, so the app never needs the internet or a key to
+# transcribe. Default builds skip this step and stay small.
+ARG LOCAL_AI=false
+ARG LOCAL_WHISPER_MODEL=small
+RUN if [ "$LOCAL_AI" = "true" ]; then \
+      pip install -r requirements-local.txt && \
+      python -c "from faster_whisper import WhisperModel; WhisperModel('$LOCAL_WHISPER_MODEL', device='cpu', compute_type='int8')"; \
+    fi
 
 COPY app ./app
 

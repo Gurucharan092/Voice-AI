@@ -1,8 +1,12 @@
 """Speech-to-text service: Groq Whisper -> Gemini Audio -> local faster-whisper -> browser transcript hint."""
+# Local faster-whisper runs only when ENABLE_LOCAL_ASR_FALLBACK=true and the package is installed
+# (docker-compose.local-ai.yml builds the backend image with it and the "small" model baked in).
 
+import asyncio
 import base64
 import os
 import tempfile
+import threading
 from dataclasses import dataclass
 from typing import Optional
 import httpx
@@ -16,6 +20,16 @@ CLINICAL_ASR_PROMPT = (
     "aspirin kuduthutom, nebulizer, IV saline, oxygen, 7 minutes-la vandhuduvom. "
     "55 male, moochu vida kashtam, wheezing, saans lene mein takleef, "
     "seene mein dard, AVPU alert, unresponsive, GCS 15, ETA 5 minutes."
+)
+
+
+# Extra code-switched vocabulary for the local Whisper "small" model, which mishears more
+# Tamil/Hindi-English words than Groq's large model ("fits vandhuduchu" -> "fixed one-litch").
+# Cloud Whisper keeps CLINICAL_ASR_PROMPT unchanged (it scored 100% on test-audio/).
+LOCAL_ASR_PROMPT = CLINICAL_ASR_PROMPT + (
+    " 62 female, fits vandhuchu 10 minutes munnadi, 2 minutes-ku mela, seizure, "
+    "drowsy-aa irukkanga, mayakkam, vomiting, temperature 101, oxygen 2 liters pottutom, "
+    "sugar low, 20 minute pehle, behosh."
 )
 
 
@@ -129,14 +143,28 @@ async def _call_gemini_audio(audio_bytes: bytes, content_type: str) -> ASRResult
 
 
 _local_model = None
+# One transcription at a time: the model is CPU-bound, and loading it twice would double memory.
+_local_lock = threading.Lock()
 
 
 def _get_local_whisper_model(model_name: str):
     global _local_model
-    if _local_model is None:
-        from faster_whisper import WhisperModel  # type: ignore
-        _local_model = WhisperModel(model_name, device="cpu", compute_type="int8")
+    with _local_lock:
+        if _local_model is None:
+            from faster_whisper import WhisperModel  # type: ignore
+            _local_model = WhisperModel(model_name, device="cpu", compute_type="int8")
     return _local_model
+
+
+def local_asr_available() -> bool:
+    """True when local ASR is switched on and faster-whisper is installed (local-AI Docker image)."""
+    if not get_settings().enable_local_asr_fallback:
+        return False
+    try:
+        import faster_whisper  # type: ignore  # noqa: F401
+    except ImportError:
+        return False
+    return True
 
 
 def _call_local_faster_whisper(audio_bytes: bytes, ext: str) -> ASRResult:
@@ -151,12 +179,14 @@ def _call_local_faster_whisper(audio_bytes: bytes, ext: str) -> ASRResult:
         tmp_path = tmp.name
 
     try:
-        segments, info = model.transcribe(
-            tmp_path,
-            initial_prompt=CLINICAL_ASR_PROMPT,
-            vad_filter=True,
-        )
-        transcript = " ".join(seg.text.strip() for seg in segments).strip()
+        with _local_lock:
+            segments, info = model.transcribe(
+                tmp_path,
+                initial_prompt=LOCAL_ASR_PROMPT,
+                vad_filter=True,
+            )
+            # segments is lazy: decoding happens while iterating, so keep it inside the lock
+            transcript = " ".join(seg.text.strip() for seg in segments).strip()
         if not transcript:
             raise ASRError("Local faster-whisper returned an empty transcript")
         return ASRResult(
@@ -194,7 +224,8 @@ async def transcribe_audio(
 
     if settings.enable_local_asr_fallback:
         try:
-            return _call_local_faster_whisper(audio_bytes, ext)
+            # CPU-bound (seconds): run in a worker thread so WebSockets and other requests keep working
+            return await asyncio.to_thread(_call_local_faster_whisper, audio_bytes, ext)
         except Exception as exc:
             errors.append(f"local-whisper: {_describe(exc)}")
 

@@ -1,0 +1,80 @@
+# GoldenHour Voice: LOCAL AI mode. No API keys, and after the first run nothing leaves this machine.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.local-ai.yml up --build
+#
+# Adds on top of docker-compose.yml:
+#   - faster-whisper speech-to-text ("large-v3-turbo", the model family Groq runs, built into the
+#     backend image; set LOCAL_WHISPER_MODEL=small for faster but less accurate Tamil/Hindi)
+#   - Ollama with qwen2.5:3b for handover extraction
+#   - PostgreSQL instead of SQLite
+#
+# First run downloads ~4 GB (Ollama image + qwen2.5:3b model + Whisper model) and takes a few
+# minutes; later runs start in seconds. Needs ~6 GB of Docker memory (Docker Desktop default on a
+# 16 GB laptop is 8 GB). Everything runs on the CPU: expect ~15-30 s per handover.
+#
+# Stop with Ctrl+C, then: docker compose -f docker-compose.yml -f docker-compose.local-ai.yml down
+
+services:
+  backend:
+    build:
+      args:
+        LOCAL_AI: "true"
+        LOCAL_WHISPER_MODEL: ${LOCAL_WHISPER_MODEL:-large-v3-turbo}
+    environment:
+      DATABASE_URL: postgresql://goldenhour:${POSTGRES_PASSWORD:-goldenhour}@postgres:5432/goldenhour
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_TIMEOUT_SEC: ${OLLAMA_TIMEOUT_SEC:-90}
+      ENABLE_LOCAL_ASR_FALLBACK: "true"
+      LOCAL_WHISPER_MODEL: ${LOCAL_WHISPER_MODEL:-large-v3-turbo}
+      # The Whisper model is inside the image: never contact Hugging Face at runtime
+      HF_HUB_OFFLINE: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+
+  ollama:
+    image: ollama/ollama:latest
+    environment:
+      # Keep the model in memory between handovers (loading it takes ~5 s)
+      OLLAMA_KEEP_ALIVE: "-1"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # Downloads the model once (~1.9 GB) into the ollama-models volume, then exits.
+  ollama-pull:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen2.5:3b}"]
+    restart: "no"
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: goldenhour
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-goldenhour}
+      POSTGRES_DB: goldenhour
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U goldenhour -d goldenhour"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  ollama-models:
+  postgres-data:

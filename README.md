@@ -28,6 +28,28 @@ screen shows a "Browser Speech Mode" notice saying which key enables cloud AI.
 LLM extraction with automatic Tamil / Hindi / English code-switching) and `SUPABASE_*` / `VITE_SUPABASE_*`
 (real EMT / ER accounts). Then run `docker compose up --build` again.
 
+### Local AI mode (no keys, runs fully on your laptop)
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.local-ai.yml up --build
+```
+
+Adds **faster-whisper** speech-to-text (`large-v3-turbo`, built into the image), **Ollama + qwen2.5:3b** for
+handover extraction, and **PostgreSQL** instead of SQLite. No API keys, and speech is transcribed on the
+machine. The first run downloads about 4 GB and takes a few minutes; later runs start in seconds. Needs
+about 6 GB of Docker memory (the Docker Desktop default on a 16 GB laptop is 8 GB). Everything runs on the
+CPU, so expect roughly 15–40 s per handover on a laptop (qwen2.5:3b extraction ~13 s on an M2). For faster
+but less accurate Tamil/Hindi speech recognition, prefix the command with `LOCAL_WHISPER_MODEL=small`.
+Stop with `Ctrl+C`, then `docker compose -f docker-compose.yml -f docker-compose.local-ai.yml down`.
+
+| Mode | Command | Speech-to-text | Extraction | Database |
+|---|---|---|---|---|
+| Default (no keys) | `docker compose up --build` | Browser (Chrome) | Rule-based parser | SQLite |
+| Local AI | `... -f docker-compose.local-ai.yml up --build` | faster-whisper (local) | qwen2.5:3b via Ollama (local) | PostgreSQL |
+| Cloud (keys in `.env`) | `docker compose up --build` | Groq Whisper → Gemini | Groq → Gemini | SQLite / Supabase |
+
+Providers are tried in order Groq → Gemini → local → rule-based, so each mode falls back to the next.
+
 ---
 
 ## 1. Architecture Flow

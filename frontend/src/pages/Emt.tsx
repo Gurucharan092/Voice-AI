@@ -18,6 +18,7 @@ import {
   type HealthStatus,
   patchVitals,
   PIPELINE_TIMEOUT_MS,
+  applyPipelineTimeoutFor,
   RequestTimeoutError,
   submitTextHandover,
   uploadEnrouteUpdate,
@@ -79,7 +80,12 @@ export default function EmtPage() {
   pendingFollowupRef.current = pendingFollowup;
 
   useEffect(() => {
-    void fetchHealth().then(setHealth).catch(() => null);
+    void fetchHealth()
+      .then((h) => {
+        applyPipelineTimeoutFor(h);
+        setHealth(h);
+      })
+      .catch(() => null);
     const onOnline = () => setIsOnline(true);
     const onOffline = () => {
       setIsOnline(false);
@@ -277,7 +283,10 @@ export default function EmtPage() {
         setLiveTranscript('');
 
         // Only run browser SpeechRecognition when cloud Whisper/Gemini keys are NOT configured
-        const hasCloudAi = Boolean(health?.groq_configured || health?.gemini_configured);
+        // Browser speech recognition is off whenever the backend transcribes the audio itself (cloud
+        // Whisper or local Whisper). In local-AI mode this also keeps audio on the machine: Chrome's
+        // recognizer sends audio to Google.
+        const hasCloudAi = Boolean(health?.groq_configured || health?.gemini_configured || health?.local_asr);
         const SpeechCtor = hasCloudAi
           ? undefined
           : (window as unknown as { SpeechRecognition?: new () => SpeechRecLike }).SpeechRecognition ||
@@ -491,7 +500,8 @@ export default function EmtPage() {
   };
 
   const v = activeCase?.atmist.vitals;
-  const usingLocalBrowserMode = health && !health.groq_configured && !health.gemini_configured;
+  const usingLocalAi = Boolean(health && !health.groq_configured && !health.gemini_configured && health.local_asr);
+  const usingLocalBrowserMode = health && !health.groq_configured && !health.gemini_configured && !health.local_asr;
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-4 max-w-md mx-auto select-none">
@@ -544,7 +554,15 @@ export default function EmtPage() {
         </div>
       </header>
 
-      {health && !usingLocalBrowserMode && (
+      {usingLocalAi && (
+        <div className="mt-3 rounded-xl bg-violet-500/10 border border-violet-500/40 px-3 py-2 text-xs text-violet-200">
+          <strong>Local AI Active:</strong> on-device Whisper speech-to-text
+          {health?.local_llm ? ` + ${health.local_llm_model ?? 'local LLM'} extraction` : ' + rule-based extraction'}.
+          No API keys, and speech is transcribed on this machine. Each handover takes ~15–30 s on a laptop CPU; you can also type below.
+        </div>
+      )}
+
+      {health && !usingLocalBrowserMode && !usingLocalAi && (
         <div className="mt-3 rounded-xl bg-emerald-500/10 border border-emerald-500/40 px-3 py-2 text-xs text-emerald-200">
           <strong>Cloud AI Active:</strong>{' '}
           {health.groq_configured
@@ -621,7 +639,7 @@ export default function EmtPage() {
           {/* Live Transcript Preview while speaking */}
           {status === 'recording' && (
             <p className="text-xs text-emerald-300 bg-slate-950/80 px-3 py-1.5 rounded-lg w-full text-center min-h-[28px]">
-              {health?.groq_configured || health?.gemini_configured
+              {health?.groq_configured || health?.gemini_configured || health?.local_asr
                 ? 'Recording audio for Whisper (auto Tamil / Hindi / English)...'
                 : liveTranscript || 'Listening for speech...'}
             </p>

@@ -1,4 +1,4 @@
-"""ATMIST extraction with Groq Llama JSON mode, Gemini Flash failover, and strict validation."""
+"""ATMIST extraction: Groq JSON mode -> Gemini Flash -> local Ollama -> rule-based fallback, with strict validation."""
 
 import json
 import re
@@ -385,6 +385,52 @@ async def _call_gemini_flash(user_prompt: str) -> str:
     return payload["candidates"][0]["content"]["parts"][0]["text"]
 
 
+# Small local models write slower than cloud ones (~14 tokens/s on CPU), and most fields of a
+# handover are empty, so ask for only the stated fields; the validator fills the rest with null.
+OLLAMA_OUTPUT_HINT = (
+    "Output compact JSON on one line. Include only keys whose values were stated in the transcript; "
+    "omit null fields and empty lists. Use \"M\" / \"F\" for sex."
+)
+
+
+async def _call_ollama(user_prompt: str) -> str:
+    """Local LLM through Ollama's OpenAI-compatible chat endpoint (no API key)."""
+    settings = get_settings()
+    if not settings.local_llm_configured:
+        raise ExtractionError("OLLAMA_BASE_URL is not configured")
+
+    url = f"{settings.ollama_base_url.rstrip('/')}/v1/chat/completions"
+    body = {
+        "model": settings.ollama_model,
+        "temperature": 0.0,
+        "max_tokens": 400,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": EXTRACTION_SYSTEM_PROMPT},
+            {"role": "user", "content": f"{user_prompt}\n{OLLAMA_OUTPUT_HINT}"},
+        ],
+    }
+
+    async with httpx.AsyncClient(timeout=settings.ollama_timeout_sec) as client:
+        resp = await client.post(url, json=body)
+        if resp.status_code >= 400:
+            raise ExtractionError(f"Ollama HTTP {resp.status_code}: {resp.text[:200]}")
+        payload = resp.json()
+
+    return payload["choices"][0]["message"]["content"]
+
+
+async def warm_up_local_llm() -> None:
+    """Load the Ollama model and cache the system prompt at startup, so the first real
+    handover does not pay ~5 s model load + ~13 s prompt reading. Errors are ignored."""
+    if not get_settings().local_llm_configured:
+        return
+    try:
+        await _call_ollama('Transcript: "58 year old male, chest pain, BP 90 by 60, pulse 120"')
+    except Exception:
+        pass
+
+
 def _numeric_tokens_in_text(text: str) -> set[str]:
     return set(re.findall(r"\d+(?:\.\d+)?", text))
 
@@ -397,6 +443,22 @@ def validate_and_sanitize_atmist(
     flags: list[ExtractionFlag] = []
     data = dict(raw_data)
     vitals_dict = dict(data.get("vitals") or {})
+
+    # Small local models sometimes write "male" / "female" or a single string instead of a list.
+    # One bad field must not trigger schema recovery, which would drop every other field.
+    sex = data.get("sex")
+    if isinstance(sex, str):
+        sex_map = {"m": "M", "male": "M", "man": "M", "f": "F", "female": "F", "woman": "F", "o": "O"}
+        data["sex"] = sex_map.get(sex.strip().lower())
+        if data["sex"] is None:
+            flags.append(ExtractionFlag(field="sex", raw_value=sex, reason="Unrecognised sex - please confirm"))
+    for list_field in ("injuries_findings", "treatments", "allergies"):
+        if isinstance(data.get(list_field), str):
+            data[list_field] = [data[list_field]]
+    # Small models sometimes put vitals at the top level ({"avpu": "A", "sex": "M"})
+    for v_name in Vitals.model_fields:
+        if v_name in data and vitals_dict.get(v_name) is None:
+            vitals_dict[v_name] = data.pop(v_name)
 
     # Check top-level numeric sanity ranges before Pydantic validation
     for field in ("age", "time_of_onset_min", "eta_min"):
@@ -436,7 +498,9 @@ def validate_and_sanitize_atmist(
         # Anti-hallucination check: digits must appear in transcript when transcript is supplied
         if transcript_nums is not None:
             str_num = str(num).rstrip("0").rstrip(".") if v_field == "temp_c" else str(num)
-            if str_num not in transcript_nums and str(int(num)) not in transcript_nums:
+            # A temperature said in Fahrenheit ("temp 102") is stored in Celsius (38.9)
+            said_in_f = v_field == "temp_c" and str(round(num * 9 / 5 + 32)) in transcript_nums
+            if str_num not in transcript_nums and str(int(num)) not in transcript_nums and not said_in_f:
                 flags.append(
                     ExtractionFlag(
                         field=f"vitals.{v_field}",
@@ -539,7 +603,9 @@ def _rule_based_fallback_parse(normalized_transcript: str, question_id: Optional
     if spo2_match:
         vitals.spo2 = int(spo2_match.group(1))
 
-    if any(p in lower for p in ("on oxygen", "on o2", "oxygen started", "o2 started", "nasal cannula", "mask oxygen")):
+    if any(p in lower for p in ("on oxygen", "on o2", "oxygen started", "o2 started", "nasal cannula", "mask oxygen")) or re.search(
+        r"\b(?:oxygen|o2)\s*(?:at\s*)?\d{1,2}\s*(?:l\b|lpm|lit(?:er|re|ter)?s?\b)", lower
+    ):
         vitals.on_oxygen = True
     elif "room air" in lower:
         vitals.on_oxygen = False
@@ -550,7 +616,7 @@ def _rule_based_fallback_parse(normalized_transcript: str, question_id: Optional
         vitals.rr = int(rr_match.group(1))
 
     # Temperature
-    temp_match = re.search(r"(?:temp(?:erature)?)\s*(?:is|of|:|=)?\s*(\d{2}(?:\.\d)?)", lower)
+    temp_match = re.search(r"(?:temp(?:erature)?)\s*(?:is|of|:|=)?\s*(\d{2,3}(?:\.\d)?)", lower)
     if temp_match:
         val = float(temp_match.group(1))
         # Convert Fahrenheit if spoken as e.g. 102 F
@@ -589,7 +655,7 @@ def _rule_based_fallback_parse(normalized_transcript: str, question_id: Optional
 
     onset_match = (
         re.search(r"(?:since|for|onset)\s*(\d{1,3})\s*(min(?:ute)?s?|hours?|hrs?)", lower)
-        or re.search(r"(\d{1,3})\s*(min(?:ute)?s?|hours?|hrs?)(?:[\s-]*(?:aa|ago|se|back)\b|\s*prolong)", lower)
+        or re.search(r"(\d{1,3})\s*(min(?:ute)?s?|hours?|hrs?)(?:[\s-]*(?:aa|ago|se|back|munnadi|munadi|munnaadi|pehle|pahle)\b|\s*prolong)", lower)
     )
     onset_min = None
     if onset_match:
@@ -667,6 +733,13 @@ def _rule_based_fallback_parse(normalized_transcript: str, question_id: Optional
         for label, kws in treatment_terms
         if any(re.search(r"(?<!\w)" + re.escape(k) + r"(?!\w)", lower) for k in kws)
     ]
+    # A drug named as an allergy was not given: "allergic to paracetamol" or the answer
+    # "paracetamol" to the allergy question must never show up as a treatment.
+    if question_id == "ask_allergies":
+        treatments = []
+    elif allergies and allergies != ["none"]:
+        allergy_text = " ".join(allergies).lower()
+        treatments = [t for t in treatments if t.lower() not in allergy_text]
 
     if question_id:
         words = re.findall(r"[a-z]+", lower)
@@ -741,6 +814,53 @@ def _fill_missing_avpu(atmist: ATMIST, normalized: str) -> ATMIST:
     return atmist
 
 
+# The one field each follow-up question asks for: (inside vitals?, field name)
+_QUESTION_FIELDS: dict[str, tuple[bool, str]] = {
+    "ask_avpu": (True, "avpu"),
+    "ask_rr": (True, "rr"),
+    "ask_glucose": (True, "glucose_mgdl"),
+    "ask_eta": (False, "eta_min"),
+    "ask_onset": (False, "time_of_onset_min"),
+    "ask_allergies": (False, "allergies"),
+}
+
+
+def _fill_asked_field(atmist: ATMIST, normalized: str, question_id: Optional[str]) -> ATMIST:
+    """A follow-up answer is about one field. If the model left that field empty (small local
+    models often return {} for a one-word answer like "Alert"), use the deterministic
+    question-aware parser on the same answer, validated the same way."""
+    target = _QUESTION_FIELDS.get(question_id or "")
+    if not target:
+        return atmist
+    in_vitals, field = target
+    holder = atmist.vitals if in_vitals else atmist
+    if getattr(holder, field) is not None:
+        return atmist
+    parsed = _rule_based_fallback_parse(normalized, question_id=question_id)
+    checked, _ = validate_and_sanitize_atmist(parsed.model_dump(), normalized)
+    value = getattr(checked.vitals if in_vitals else checked, field)
+    if value is not None:
+        setattr(holder, field, value)
+    return atmist
+
+
+def _answer_only(model_atmist: ATMIST, normalized: str, question_id: Optional[str]) -> ATMIST:
+    """For a follow-up answer handled by the small local model, take only the asked field from
+    the model. Every other field comes from the deterministic parser, which only reads what was
+    said: given the answer "24" to the breathing-rate question, qwen2.5:3b returned
+    {"age": 24, "allergies": ["none"]}, and the invented "no allergies" must never reach the ER."""
+    target = _QUESTION_FIELDS.get(question_id or "")
+    if not target:
+        return model_atmist
+    in_vitals, field = target
+    parsed = _rule_based_fallback_parse(normalized, question_id=question_id)
+    grounded, _ = validate_and_sanitize_atmist(parsed.model_dump(), normalized)
+    model_value = getattr(model_atmist.vitals if in_vitals else model_atmist, field)
+    if model_value is not None:
+        setattr(grounded.vitals if in_vitals else grounded, field, model_value)
+    return grounded
+
+
 def _describe(exc: Exception) -> str:
     text = str(exc).strip()
     return f"{type(exc).__name__}: {text}" if text else type(exc).__name__
@@ -771,7 +891,7 @@ async def extract_atmist(
         try:
             parsed = json.loads(_strip_json_fences(candidate))
             atmist, flags = validate_and_sanitize_atmist(parsed, normalized)
-            atmist = _fill_missing_avpu(atmist, normalized)
+            atmist = _fill_asked_field(_fill_missing_avpu(atmist, normalized), normalized, question_id)
             return ExtractionOutcome(
                 atmist=atmist,
                 raw_llm_output=candidate,
@@ -787,7 +907,7 @@ async def extract_atmist(
         raw_output = await _call_gemini_flash(user_prompt)
         parsed = json.loads(_strip_json_fences(raw_output))
         atmist, flags = validate_and_sanitize_atmist(parsed, normalized)
-        atmist = _fill_missing_avpu(atmist, normalized)
+        atmist = _fill_asked_field(_fill_missing_avpu(atmist, normalized), normalized, question_id)
         return ExtractionOutcome(
             atmist=atmist,
             raw_llm_output=raw_output,
@@ -797,6 +917,24 @@ async def extract_atmist(
         )
     except Exception as exc:
         errors.append(f"gemini: {_describe(exc)}")
+
+    # Local: Ollama (only when OLLAMA_BASE_URL is set, e.g. docker-compose.local-ai.yml)
+    if settings.local_llm_configured:
+        try:
+            raw_output = await _call_ollama(user_prompt)
+            parsed = json.loads(_strip_json_fences(raw_output))
+            atmist, flags = validate_and_sanitize_atmist(parsed, normalized)
+            atmist = _answer_only(atmist, normalized, question_id)
+            atmist = _fill_asked_field(_fill_missing_avpu(atmist, normalized), normalized, question_id)
+            return ExtractionOutcome(
+                atmist=atmist,
+                raw_llm_output=raw_output,
+                provider=f"ollama:{settings.ollama_model}",
+                flags=flags,
+                normalized_transcript=normalized,
+            )
+        except Exception as exc:
+            errors.append(f"ollama: {_describe(exc)}")
 
     if settings.mock_ai_fallback:
         atmist = _rule_based_fallback_parse(normalized, question_id=question_id)

@@ -54,6 +54,10 @@ def get_engine():
         # Render and Heroku hand out postgres://; SQLAlchemy only accepts postgresql://
         if url.startswith("postgres://"):
             url = "postgresql://" + url[len("postgres://"):]
+        # SQLAlchemy 2.1 made psycopg (v3) the default driver for postgresql://, but requirements.txt
+        # installs psycopg2-binary, so name the installed driver explicitly.
+        if url.startswith("postgresql://"):
+            url = "postgresql+psycopg2://" + url[len("postgresql://"):]
         connect_args = {}
         if url.startswith("sqlite"):
             connect_args["check_same_thread"] = False
