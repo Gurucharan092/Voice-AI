@@ -12,9 +12,11 @@ import {
   Radio,
   ShieldCheck,
   Square,
+  Trash2,
   Volume2,
+  X,
 } from 'lucide-react';
-import { fetchCases, ingestSmsPacket, markBayReady, toggleChecklistItem } from '../lib/api';
+import { closeCases, fetchCases, ingestSmsPacket, markBayReady, toggleChecklistItem } from '../lib/api';
 import { playErChime, unlockAudio } from '../lib/audio';
 import { useCaseSocket } from '../hooks/useCaseSocket';
 import type { CasePayload } from '../types/handover';
@@ -46,6 +48,12 @@ export default function ErPage() {
   const [bayChoice, setBayChoice] = useState('2');
   const [expandedTranscript, setExpandedTranscript] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  // Removing handled cases: tick cases in select mode, or clear the whole board (with confirmation)
+  const [selectMode, setSelectMode] = useState(false);
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   const prevScoresRef = useRef<Record<string, number>>({});
 
@@ -66,6 +74,14 @@ export default function ErPage() {
     }
   }, [selectedId]);
 
+  // Remove cases from this board (after "Remove selected", "Clear board", or another ER screen did it)
+  const dropCases = useCallback((ids: Set<string>) => {
+    if (ids.size === 0) return;
+    setCases((prev) => prev.filter((c) => !ids.has(c.id)));
+    setSelectedId((cur) => (cur && ids.has(cur) ? null : cur));
+    setCheckedIds((prev) => new Set([...prev].filter((id) => !ids.has(id))));
+  }, []);
+
   useEffect(() => {
     void loadCases();
     const ticker = window.setInterval(() => setNowMs(Date.now()), 15000);
@@ -75,8 +91,13 @@ export default function ErPage() {
   const wsConnected = useCaseSocket<CasePayload>(
     '/ws/er',
     (msg) => {
+      if (msg.event === 'cases.removed') {
+        const removed = new Set((msg.data as unknown as { case_ids: string[] }).case_ids ?? []);
+        dropCases(removed);
+        return;
+      }
       const incoming = msg.data;
-      if (!incoming?.id) return;
+      if (!incoming?.id || incoming.status === 'closed') return;
 
       const prevScore = prevScoresRef.current[incoming.id];
       const nextScore = incoming.scoring.news2.total_score;
@@ -98,6 +119,36 @@ export default function ErPage() {
     },
     loadCases,
   );
+
+  const toggleChecked = (id: string) => {
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const exitSelectMode = () => {
+    setSelectMode(false);
+    setCheckedIds(new Set());
+    setConfirmClearAll(false);
+    setRemoveError(null);
+  };
+
+  const handleRemove = async (target: string[] | 'all') => {
+    setRemoving(true);
+    setRemoveError(null);
+    try {
+      const closed = await closeCases(target);
+      dropCases(new Set(closed));
+      exitSelectMode();
+    } catch (err) {
+      setRemoveError(err instanceof Error ? err.message : 'Could not remove cases');
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   const activeCase = useMemo(
     () => cases.find((c) => c.id === selectedId) ?? cases[0] ?? null,
@@ -210,20 +261,106 @@ export default function ErPage() {
         <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Incoming Cases Queue */}
           <aside className="lg:col-span-3 space-y-3">
+            {/* Remove handled cases */}
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-2.5 space-y-2">
+              {!selectMode && !confirmClearAll && (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectMode(true)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm font-semibold text-slate-200"
+                  >
+                    <CheckSquare className="w-4 h-4" />
+                    Select
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearAll(true)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-sm font-semibold text-rose-200"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Clear board
+                  </button>
+                </div>
+              )}
+              {selectMode && (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={checkedIds.size === 0 || removing}
+                    onClick={() => void handleRemove([...checkedIds])}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-sm font-bold text-white disabled:opacity-40"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    {removing ? 'Removing…' : `Remove selected (${checkedIds.size})`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exitSelectMode}
+                    aria-label="Cancel selection"
+                    className="inline-flex items-center justify-center rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-300"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+              {confirmClearAll && (
+                <div className="space-y-2">
+                  <p className="text-sm text-rose-100">
+                    Remove all {cases.length} case{cases.length === 1 ? '' : 's'} from the board? They stay in the
+                    record.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={removing}
+                      onClick={() => void handleRemove('all')}
+                      className="flex-1 rounded-xl bg-rose-600 px-3 py-1.5 text-sm font-bold text-white disabled:opacity-40"
+                    >
+                      {removing ? 'Removing…' : 'Yes, clear board'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={exitSelectMode}
+                      className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm font-semibold text-slate-200"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+              {selectMode && <p className="px-1 text-xs text-slate-400">Tick the cases that have been handled.</p>}
+              {removeError && (
+                <p role="alert" className="px-1 text-xs text-rose-300">
+                  {removeError}
+                </p>
+              )}
+            </div>
+
             {cases.map((c) => {
               const selected = c.id === activeCase?.id;
+              const checked = checkedIds.has(c.id);
               return (
                 <button
                   key={c.id}
                   type="button"
-                  onClick={() => setSelectedId(c.id)}
+                  aria-pressed={selectMode ? checked : undefined}
+                  onClick={() => (selectMode ? toggleChecked(c.id) : setSelectedId(c.id))}
                   className={`w-full text-left p-4 rounded-2xl border transition-all ${
-                    selected
-                      ? 'bg-slate-900 border-sky-400 shadow-lg shadow-sky-500/10'
-                      : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
+                    selectMode && checked
+                      ? 'bg-rose-500/10 border-rose-400'
+                      : selected
+                        ? 'bg-slate-900 border-sky-400 shadow-lg shadow-sky-500/10'
+                        : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
+                    {selectMode &&
+                      (checked ? (
+                        <CheckSquare className="w-5 h-5 shrink-0 text-rose-300" />
+                      ) : (
+                        <Square className="w-5 h-5 shrink-0 text-slate-500" />
+                      ))}
                     <span
                       className={`px-2.5 py-0.5 rounded-lg text-xs font-black border ${
                         ESI_COLORS[c.scoring.esi.level]

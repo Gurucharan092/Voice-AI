@@ -268,6 +268,17 @@ export async function markBayReady(caseId: string, bayNumber: string): Promise<C
   return parseJsonOrThrow<CasePayload>(resp);
 }
 
+/** ER: remove cases from the board (they are closed and kept for the record, not deleted). */
+export async function closeCases(target: string[] | 'all'): Promise<string[]> {
+  const body = target === 'all' ? { all: true } : { case_ids: target };
+  const resp = await fetchWithTimeout(
+    apiUrl('/api/cases/close'),
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+    8000,
+  );
+  return (await parseJsonOrThrow<{ closed: string[] }>(resp)).closed;
+}
+
 export async function ingestSmsPacket(packet: string): Promise<HandoverResponse> {
   const resp = await fetchWithTimeout(
     apiUrl('/api/sms/ingest'),

@@ -115,7 +115,8 @@ class ExtractionFlag(BaseModel):
 
 class CasePayload(BaseModel):
     id: str
-    status: Literal["incoming", "bay_ready", "arrived"] = "incoming"
+    # "closed": removed from the ER board by the ER team; kept in the database for the record
+    status: Literal["incoming", "bay_ready", "arrived", "closed"] = "incoming"
     bay_number: Optional[str] = None
     via_sms: bool = False
     created_at: str = Field(default_factory=utc_now_iso)

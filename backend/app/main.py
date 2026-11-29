@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from app import sms_gateway
 from app.asr import ASRError, local_asr_available
 from app.config import get_settings
-from app.db import UserProfile, get_case, get_engine, init_db, list_cases, save_case
+from app.db import UserProfile, get_case, get_engine, init_db, list_cases, log_audit, save_case
 from app.extract import ExtractionError, warm_up_local_llm
 from app.pipeline import (
     EmptyHandoverError,
@@ -188,6 +188,8 @@ def _required_portal(path: str, method: str) -> Optional[str]:
     if method == "GET" and path == "/api/cases":
         return "er"
     if path == "/api/sms/ingest" or path.endswith("/checklist") or path.endswith("/bay-ready"):
+        return "er"
+    if path == "/api/cases/close":
         return "er"
     return "emt"
 
@@ -453,6 +455,32 @@ async def toggle_checklist(case_id: str, body: ChecklistToggleRequest) -> CasePa
     save_case(case)
     await hub.broadcast_er("case.updated", case.model_dump())
     return case
+
+
+class CloseCasesRequest(BaseModel):
+    case_ids: list[str] = Field(default_factory=list)
+    all: bool = False
+
+
+@app.post("/api/cases/close")
+async def close_cases(body: CloseCasesRequest) -> dict[str, list[str]]:
+    """ER removes handled cases from the board. Cases are closed, not deleted: they stay in the
+    database with an audit entry, and every open ER board drops them live."""
+    targets = [c.id for c in list_cases()] if body.all else body.case_ids
+    closed: list[str] = []
+    now = utc_now_iso()
+    for case_id in dict.fromkeys(targets):
+        case = get_case(case_id)
+        if not case or case.status == "closed":
+            continue
+        case.status = "closed"
+        case.updated_at = now
+        save_case(case)
+        log_audit(case_id=case.id, event_type="case.closed", created_at=now, provider="er-board")
+        closed.append(case.id)
+    if closed:
+        await hub.broadcast_er("cases.removed", {"case_ids": closed})
+    return {"closed": closed}
 
 
 @app.post("/api/cases/{case_id}/bay-ready", response_model=CasePayload)

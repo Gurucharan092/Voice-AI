@@ -86,3 +86,14 @@ async def test_followup_questions_advance_without_cloud_ai(monkeypatch):
     assert case.atmist.vitals.rr == 24
     assert case.atmist.allergies == ["none"]
     assert case.followup is None
+
+
+@pytest.mark.parametrize(
+    "spoken",
+    ["58 male, nenju vali 30 minutes-aa irukku", "58-year-old female, nengivali 30 minutes-aa irukku",
+     "nenjil vali", "seene mein dard 20 minute se", "Nenju-vali since 1 hour"],
+)
+def test_romanised_tamil_hindi_chest_pain(spoken):
+    normalized = normalize_transcript(spoken)
+    assert "chest pain" in normalized.lower()
+    assert _rule_based_fallback_parse(normalized).mechanism_or_complaint == "chest pain"

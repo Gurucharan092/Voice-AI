@@ -243,6 +243,19 @@ def normalize_transcript(text: str) -> str:
     norm = indic_pattern.sub(lambda m: f" {indic_phrase_map[m.group(0)]} ", norm)
     norm = re.sub(r"(?:^|\s)பை(?:\s|$)", " by ", norm)
 
+    # Romanised Tamil / Hindi complaints, as speech-to-text writes them ("nenju vali", "nengivali",
+    # "seene mein dard"). The Tamil-script and Devanagari forms are handled by indic_phrase_map.
+    romanised_complaints = (
+        # nenju vali, nengivali, nanjivali, nenju vaali, nenjvali, nenjivalli, nenjil vali
+        (r"\bn[ae]n(?:j|g|ch)?(?:u|i|il|y)?\s*-?\s*va+[lz]+[iy]\b", "chest pain"),
+        (r"\bmaarbu\s*-?\s*vali\b", "chest pain"),
+        (r"\b(?:seene|sine|chhati|chati)\s+(?:mein|me|main)\s+dard\b", "chest pain"),
+        (r"\bmoochu\s*(?:vida|vidave)?\s*(?:kashtam|kastam|sirammam)\b", "shortness of breath"),
+        (r"\bsaans\s+(?:lene\s+mein\s+)?(?:takleef|taklif|phool)", "shortness of breath"),
+    )
+    for pattern, replacement in romanised_complaints:
+        norm = re.sub(pattern, replacement, norm, flags=re.IGNORECASE)
+
     # Remove common speech fillers ("uh", "um")
     norm = re.sub(r"\b(?:uh|um|erm)\b", " ", norm, flags=re.IGNORECASE)
 

@@ -46,7 +46,16 @@ interface SpeechRecLike {
   stop: () => void;
 }
 
-const MAX_RECORD_SEC = 30;
+// Manual toggle: recording runs until the paramedic taps STOP. The cap only stops a mic that was
+// left on by mistake (and keeps uploads well under the 25 MB speech-to-text limit).
+const SAFETY_MAX_RECORD_SEC = 300;
+
+function formatElapsed(totalSec: number): string {
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
 type SpeechLang = 'en-IN' | 'ta-IN' | 'hi-IN';
 
 export default function EmtPage() {
@@ -57,7 +66,7 @@ export default function EmtPage() {
   const [statusNote, setStatusNote] = useState<string>('Tap to speak your patient handover');
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
   const [audioLevel, setAudioLevel] = useState<number>(0);
-  const [secondsLeft, setSecondsLeft] = useState<number>(MAX_RECORD_SEC);
+  const [elapsedSec, setElapsedSec] = useState<number>(0);
   const [liveTranscript, setLiveTranscript] = useState<string>('');
   const [manualText, setManualText] = useState<string>('');
   const [pendingFollowup, setPendingFollowup] = useState<FollowUpPrompt | null>(null);
@@ -371,7 +380,7 @@ export default function EmtPage() {
 
         recorder.start(250);
         setStatus('recording');
-        setSecondsLeft(MAX_RECORD_SEC);
+        setElapsedSec(0);
         setStatusNote(
           intent === 'confirm'
             ? 'Say "correct", or the right number (e.g. "pulse 128")... tap STOP when done'
@@ -383,12 +392,12 @@ export default function EmtPage() {
         );
 
         timerRef.current = window.setInterval(() => {
-          setSecondsLeft((prev) => {
-            if (prev <= 1) {
+          setElapsedSec((prev) => {
+            const next = prev + 1;
+            if (next >= SAFETY_MAX_RECORD_SEC && recorder.state === 'recording') {
               recorder.stop();
-              return 0;
             }
-            return prev - 1;
+            return next;
           });
         }, 1000);
       } catch {
@@ -627,7 +636,7 @@ export default function EmtPage() {
           </div>
           <span className="text-2xl font-extrabold tracking-tight">
             {status === 'recording'
-              ? `STOP (${secondsLeft}s)`
+              ? `STOP (${formatElapsed(elapsedSec)})`
               : status === 'processing'
                 ? 'PROCESSING...'
                 : activeCase

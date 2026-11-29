@@ -120,10 +120,14 @@ def get_case(case_id: str) -> Optional[CasePayload]:
         return CasePayload.model_validate_json(row.payload_json)
 
 
-def list_cases() -> list[CasePayload]:
+def list_cases(include_closed: bool = False) -> list[CasePayload]:
+    """Cases for the ER board, newest first. Closed cases are hidden unless include_closed."""
     engine = get_engine()
     with Session(engine) as session:
-        rows = session.exec(select(CaseRow).order_by(CaseRow.created_at.desc())).all()
+        query = select(CaseRow).order_by(CaseRow.created_at.desc())
+        if not include_closed:
+            query = query.where(CaseRow.status != "closed")
+        rows = session.exec(query).all()
         return [CasePayload.model_validate_json(r.payload_json) for r in rows]
 
 

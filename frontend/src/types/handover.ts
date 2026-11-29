@@ -106,7 +106,7 @@ export interface Readback {
 
 export interface CasePayload {
   id: string;
-  status: 'incoming' | 'bay_ready' | 'arrived';
+  status: 'incoming' | 'bay_ready' | 'arrived' | 'closed';
   bay_number: string | null;
   via_sms: boolean;
   created_at: string;
@@ -133,7 +133,7 @@ export interface HandoverResponse {
 }
 
 export interface WSMessage<T = unknown> {
-  event: 'case.created' | 'case.updated' | 'vitals.appended' | 'bay.ready';
+  event: 'case.created' | 'case.updated' | 'vitals.appended' | 'bay.ready' | 'cases.removed';
   data: T;
 }
 
