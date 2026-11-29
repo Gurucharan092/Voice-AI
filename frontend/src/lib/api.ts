@@ -1,5 +1,5 @@
 import type { CasePayload, HandoverResponse } from '../types/handover';
-import { supabase } from './supabase';
+import { getAccessToken } from './supabase';
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || '';
 
@@ -35,9 +35,9 @@ async function fetchWithTimeout(input: string, init: RequestInit, timeoutMs = 40
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const headers = new Headers(init.headers);
-    const { data } = await supabase?.auth.getSession() ?? { data: { session: null } };
-    if (data.session?.access_token) {
-      headers.set('Authorization', `Bearer ${data.session.access_token}`);
+    const accessToken = await getAccessToken();
+    if (accessToken) {
+      headers.set('Authorization', `Bearer ${accessToken}`);
     }
     return await fetch(input, { ...init, headers, signal: controller.signal });
   } catch (err) {
@@ -71,6 +71,7 @@ export interface HealthStatus {
   gemini_configured: boolean;
   local_asr_fallback: boolean;
   mock_ai_fallback: boolean;
+  auth_mode?: 'demo' | 'supabase';
 }
 
 export async function fetchHealth(): Promise<HealthStatus> {

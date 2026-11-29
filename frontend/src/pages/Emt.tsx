@@ -557,7 +557,7 @@ export default function EmtPage() {
         <div className="mt-3 rounded-xl bg-sky-500/10 border border-sky-500/40 px-3 py-2 text-xs text-sky-200 space-y-2">
           <div>
             <strong>Browser Speech Mode:</strong> Pick your spoken language below. For automatic mixed
-            Tamil/Hindi/English code-switching, paste <code>GROQ_API_KEY</code> in <code>backend/.env</code>.
+            Tamil/Hindi/English code-switching, set <code>GROQ_API_KEY</code> (see <code>.env.example</code>).
           </div>
           <div className="flex gap-1.5">
             {(

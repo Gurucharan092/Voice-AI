@@ -5,6 +5,31 @@ Voice-first, code-switched (Tamil / Hindi / English) ambulance-to-ER handover sy
 
 ---
 
+## Quick start (one command, no keys needed)
+
+```bash
+git clone https://github.com/Gurucharan092/Voice-AI.git
+cd Voice-AI
+docker compose up --build
+```
+
+Open **http://localhost:3000** in **Chrome or Edge** (needed for browser speech recognition and the microphone).
+
+1. Click **Open ER** to see the live incoming board.
+2. In a second tab, open http://localhost:3000, click **Open EMT**, hold the button and speak a handover, e.g.
+   *"58 year old male, chest pain since 30 minutes, BP 90 by 60, pulse 120, SpO2 91, ETA 10 minutes."*
+3. The structured, triaged case appears on the ER board in real time.
+
+**Without any `.env` or API keys** the app runs in *demo mode*: both portals open without an account,
+speech is recognised by the browser, and the built-in rule-based extractor fills the handover. The EMT
+screen shows a "Browser Speech Mode" notice saying which key enables cloud AI.
+
+**Optional keys:** copy `.env.example` to `.env` and set `GROQ_API_KEY` / `GEMINI_API_KEY` (Whisper +
+LLM extraction with automatic Tamil / Hindi / English code-switching) and `SUPABASE_*` / `VITE_SUPABASE_*`
+(real EMT / ER accounts). Then run `docker compose up --build` again.
+
+---
+
 ## 1. Architecture Flow
 
 ```text

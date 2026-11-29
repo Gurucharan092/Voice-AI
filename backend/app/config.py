@@ -35,6 +35,24 @@ class Settings(BaseSettings):
     sms_webhook_token: str = ""
     local_whisper_model: str = "small"
     mock_ai_fallback: bool = False
+    # Demo sign-in ("Continue as EMT / ER" without an account), for judges and local runs without
+    # Supabase. "auto" = on only while Supabase auth is not configured; "on" / "off" force it.
+    demo_mode: str = "auto"
+
+    @property
+    def supabase_configured(self) -> bool:
+        url = self.supabase_url.strip()
+        key = self.supabase_anon_key.strip()
+        return bool(url and key) and "your-project" not in url and not key.startswith("your-")
+
+    @property
+    def demo_auth_enabled(self) -> bool:
+        mode = self.demo_mode.strip().lower()
+        if mode in ("on", "true", "1"):
+            return True
+        if mode in ("off", "false", "0"):
+            return False
+        return not self.supabase_configured
 
     @property
     def cors_origin_list(self) -> list[str]:

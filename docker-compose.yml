@@ -1,0 +1,47 @@
+# GoldenHour Voice: one command to run everything.
+#
+#   docker compose up --build      then open http://localhost:3000
+#
+# Works with no .env file and no API keys: sign-in runs in demo mode and handovers use the
+# browser's speech recognition (Chrome / Edge) plus the built-in rule-based extractor.
+# To use cloud AI or real accounts, copy .env.example to .env and fill in the keys.
+
+services:
+  backend:
+    build: ./backend
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_ASR_MODEL: ${GROQ_ASR_MODEL:-whisper-large-v3-turbo}
+      GROQ_LLM_MODEL: ${GROQ_LLM_MODEL:-openai/gpt-oss-20b}
+      GEMINI_LLM_MODEL: ${GEMINI_LLM_MODEL:-gemini-3.5-flash-lite}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/goldenhour.db}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      ADMIN_USER_EMAILS: ${ADMIN_USER_EMAILS:-}
+      DEMO_MODE: ${DEMO_MODE:-auto}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      ASR_TIMEOUT_SEC: ${ASR_TIMEOUT_SEC:-8}
+      LLM_TIMEOUT_SEC: ${LLM_TIMEOUT_SEC:-6}
+      MOCK_AI_FALLBACK: ${MOCK_AI_FALLBACK:-true}
+      SMS_WEBHOOK_TOKEN: ${SMS_WEBHOOK_TOKEN:-}
+    volumes:
+      - goldenhour-data:/data
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+        VITE_ER_SMS_NUMBER: ${VITE_ER_SMS_NUMBER:-}
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  goldenhour-data:

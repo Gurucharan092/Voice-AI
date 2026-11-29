@@ -113,10 +113,17 @@ app.add_middleware(
 )
 
 
+# Fixed tokens the frontend sends in demo mode. Accepted only while demo_auth_enabled is true
+# (by default: only when Supabase is not configured), and never grant the admin role.
+DEMO_TOKENS = {"demo-emt": "emt", "demo-er": "er"}
+
+
 async def _authenticate_token(token: str) -> str:
     """Validate a Supabase access token and return the assigned portal role."""
     settings = get_settings()
-    if not settings.supabase_url or not settings.supabase_anon_key:
+    if settings.demo_auth_enabled and token in DEMO_TOKENS:
+        return DEMO_TOKENS[token]
+    if not settings.supabase_configured:
         raise HTTPException(status_code=503, detail="Supabase authentication is not configured")
 
     try:
@@ -212,6 +219,7 @@ def health() -> dict[str, Any]:
         "gemini_configured": bool(s.gemini_api_key and not s.gemini_api_key.startswith("AIza_your_")),
         "local_asr_fallback": s.enable_local_asr_fallback,
         "mock_ai_fallback": s.mock_ai_fallback,
+        "auth_mode": "demo" if s.demo_auth_enabled else "supabase",
     }
 
 

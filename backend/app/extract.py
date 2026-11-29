@@ -476,6 +476,45 @@ def validate_and_sanitize_atmist(
     return atmist, flags
 
 
+# Follow-up answers are usually just the value ("24", "ten minutes", "voice"). The keyword regexes in
+# _rule_based_fallback_parse need a label before each number, so for a follow-up answer the question
+# that was asked supplies the label. Used only when no cloud LLM answered (the LLM gets the question
+# in its prompt).
+_NUMERIC_QUESTIONS = {"ask_rr", "ask_glucose", "ask_eta", "ask_onset"}
+_AVPU_ANSWER_WORDS = {
+    "alert": "A", "a": "A", "voice": "V", "verbal": "V", "v": "V", "pain": "P", "p": "P",
+    "unresponsive": "U", "u": "U", "confused": "C", "c": "C",
+}
+_ALLERGY_FILLER_WORDS = {
+    "yes", "yeah", "haan", "ok", "he", "she", "is", "has", "the", "patient", "allergic", "allergy",
+    "allergies", "to", "drug", "a", "an",
+}
+
+
+def _join_answer_numbers(normalized: str, question_id: Optional[str]) -> str:
+    """In a short answer to a number question, join a spoken number that number-word substitution
+    split: "twenty four" -> "20 4" -> "24". Full handovers are untouched (_join_vital_numbers
+    handles those, only after a vital keyword)."""
+    if question_id not in _NUMERIC_QUESTIONS or len(normalized.split()) > 8:
+        return normalized
+    return re.sub(
+        r"\b([2-9])0[\s-]+([1-9])\b",
+        lambda m: str(int(m.group(1)) * 10 + int(m.group(2))),
+        normalized,
+    )
+
+
+def _answer_minutes(lower: str) -> Optional[int]:
+    """Minutes in a bare time answer: "10", "10 minutes", "1 hour", "half an hour"."""
+    if re.search(r"\bhalf\s+(?:an?\s+)?hour\b", lower):
+        return 30
+    m = re.search(r"\b(\d{1,3})\s*(hours?|hrs?|h\b|min(?:ute)?s?)?", lower)
+    if not m:
+        return 60 if re.search(r"\ban\s+hour\b", lower) else None
+    qty = int(m.group(1))
+    return qty * 60 if (m.group(2) or "").startswith("h") else qty
+
+
 def _rule_based_fallback_parse(normalized_transcript: str, question_id: Optional[str] = None) -> ATMIST:
     """General deterministic regex parser used when cloud LLMs are unavailable."""
     lower = normalized_transcript.lower()
@@ -573,8 +612,11 @@ def _rule_based_fallback_parse(normalized_transcript: str, question_id: Optional
 
     # Allergies
     allergies = None
+    unknown_answer = re.search(r"\b(?:don'?t\s+know|not\s+sure|unknown|not\s+known)\b", lower)
     if re.search(r"\b(?:no|none|nil|illai|nahi)\s*(?:known\s*)?(?:drug\s*)?allerg", lower) or (
-        question_id == "ask_allergies" and any(w in lower for w in ("no", "none", "illai", "nahi", "nothing"))
+        question_id == "ask_allergies"
+        and not unknown_answer
+        and re.search(r"\b(?:no|none|nil|nkda|illai|nahi|nothing)\b", lower)
     ):
         allergies = ["none"]
     elif m_allergy := re.search(r"allergic\s+to\s+([a-z0-9\s]+?)(?:,|and|$)", lower):
@@ -625,6 +667,29 @@ def _rule_based_fallback_parse(normalized_transcript: str, question_id: Optional
         for label, kws in treatment_terms
         if any(re.search(r"(?<!\w)" + re.escape(k) + r"(?!\w)", lower) for k in kws)
     ]
+
+    if question_id:
+        words = re.findall(r"[a-z]+", lower)
+        number = re.search(r"\b(\d{1,3})\b", lower)
+        if question_id == "ask_rr" and vitals.rr is None and number:
+            vitals.rr = int(number.group(1))
+        elif question_id == "ask_glucose" and vitals.glucose_mgdl is None and number:
+            vitals.glucose_mgdl = int(number.group(1))
+        elif question_id == "ask_eta" and eta_min is None:
+            eta_min = _answer_minutes(lower)
+        elif question_id == "ask_onset" and onset_min is None:
+            onset_min = _answer_minutes(lower)
+        elif question_id == "ask_avpu" and vitals.avpu is None and len(words) <= 4:
+            vitals.avpu = next((_AVPU_ANSWER_WORDS[w] for w in words if w in _AVPU_ANSWER_WORDS), None)
+        elif question_id == "ask_allergies" and allergies is None and words:
+            if unknown_answer:
+                allergies = ["unknown"]
+            else:
+                named = [w for w in words if w not in _ALLERGY_FILLER_WORDS]
+                if named and len(named) <= 4:
+                    allergies = [" ".join(named)]
+                elif not named and {"yes", "yeah", "haan"} & set(words):
+                    allergies = ["yes - drug not specified"]
 
     lang = "ta-en" if any(w in lower for w in ("irukku", "kuduthutom", "vandhuduvom", "illai", "moochu")) else (
         "hi-en" if any(w in lower for w in ("hai", "nahi", "pahunch", "dard", "saans")) else "en"
@@ -688,7 +753,7 @@ async def extract_atmist(
 ) -> ExtractionOutcome:
     """Extract & validate ATMIST JSON from transcript using Groq Llama -> Gemini Flash failover."""
     settings = get_settings()
-    normalized = normalize_transcript(transcript)
+    normalized = _join_answer_numbers(normalize_transcript(transcript), question_id)
     user_prompt = _build_user_prompt(normalized, question_id=question_id, is_update=is_update)
 
     raw_output: Optional[str] = None

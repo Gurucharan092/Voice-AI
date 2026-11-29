@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { apiUrl } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import { demoToken, getDemoRole, setDemoRole, supabase } from '../lib/supabase';
+import type { DemoRole } from '../lib/supabase';
 
 export type PortalRole = 'emt' | 'er' | 'admin';
 
@@ -11,10 +12,17 @@ interface AuthContextValue {
   loading: boolean;
   authError: string | null;
   signIn: (email: string, password: string) => Promise<PortalRole>;
+  /** Demo mode only (no Supabase configured): open a portal without an account. */
+  signInDemo: (role: DemoRole) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+/** Minimal stand-in session for demo mode; only access_token is read by the app. */
+function demoSession(role: DemoRole): Session {
+  return { access_token: demoToken(role) } as unknown as Session;
+}
 
 async function getPortalRole(accessToken: string): Promise<PortalRole> {
   const response = await fetch(apiUrl('/api/me'), {
@@ -29,12 +37,14 @@ async function getPortalRole(accessToken: string): Promise<PortalRole> {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [role, setRole] = useState<PortalRole | null>(null);
-  const [loading, setLoading] = useState(Boolean(supabase));
-  const [authError, setAuthError] = useState<string | null>(
-    supabase ? null : 'Supabase sign-in is not configured for this deployment.',
+  // In demo mode a role picked earlier in this tab is restored straight away.
+  const initialDemoRole = supabase ? null : getDemoRole();
+  const [session, setSession] = useState<Session | null>(
+    initialDemoRole ? demoSession(initialDemoRole) : null,
   );
+  const [role, setRole] = useState<PortalRole | null>(initialDemoRole);
+  const [loading, setLoading] = useState(Boolean(supabase));
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const syncSession = useCallback(async (nextSession: Session | null) => {
     setSession(nextSession);
@@ -101,8 +111,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const signInDemo = useCallback(async (demoRole: DemoRole): Promise<void> => {
+    setAuthError(null);
+    // Ask the backend first, so a server that has real sign-in switched on says so clearly.
+    const verifiedRole = await getPortalRole(demoToken(demoRole));
+    setDemoRole(demoRole);
+    setSession(demoSession(demoRole));
+    setRole(verifiedRole);
+  }, []);
+
   const signOut = useCallback(async () => {
-    if (!supabase) return;
+    if (!supabase) {
+      setDemoRole(null);
+      setSession(null);
+      setRole(null);
+      return;
+    }
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
     setSession(null);
@@ -110,8 +134,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ session, role, loading, authError, signIn, signOut }),
-    [session, role, loading, authError, signIn, signOut],
+    () => ({ session, role, loading, authError, signIn, signInDemo, signOut }),
+    [session, role, loading, authError, signIn, signInDemo, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

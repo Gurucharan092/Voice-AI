@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { wsUrl } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import { getAccessToken } from '../lib/supabase';
 import type { WSMessage } from '../types/handover';
 
 export function useCaseSocket<T = unknown>(
@@ -27,15 +27,15 @@ export function useCaseSocket<T = unknown>(
 
     const connect = async () => {
       if (closedByEffect) return;
-      const { data } = await supabase?.auth.getSession() ?? { data: { session: null } };
+      const accessToken = await getAccessToken();
       if (closedByEffect) return;
-      if (!data.session?.access_token) {
+      if (!accessToken) {
         setConnected(false);
         retryTimer = window.setTimeout(connect, retryMs);
         retryMs = Math.min(retryMs * 2, 10000);
         return;
       }
-      ws = new WebSocket(wsUrl(path), ['bearer', data.session.access_token]);
+      ws = new WebSocket(wsUrl(path), ['bearer', accessToken]);
 
       ws.onopen = () => {
         setConnected(true);
