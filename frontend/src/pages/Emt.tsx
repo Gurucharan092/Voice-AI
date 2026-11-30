@@ -583,8 +583,10 @@ export default function EmtPage() {
       {usingLocalBrowserMode && (
         <div className="mt-3 rounded-xl bg-sky-500/10 border border-sky-500/40 px-3 py-2 text-xs text-sky-200 space-y-2">
           <div>
-            <strong>Browser Speech Mode:</strong> Pick your spoken language below. For automatic mixed
-            Tamil/Hindi/English code-switching, set <code>GROQ_API_KEY</code> (see <code>.env.example</code>).
+            <strong>API key not set</strong> (<code>GROQ_API_KEY</code> / <code>GEMINI_API_KEY</code>): your browser
+            recognises speech and a keyword parser reads the handover. Pick your spoken language below. For AI
+            extraction with automatic Tamil/Hindi/English, add a key in <code>.env</code> (see{' '}
+            <code>.env.example</code>).
           </div>
           <div className="flex gap-1.5">
             {(

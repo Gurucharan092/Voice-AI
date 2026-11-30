@@ -16,7 +16,8 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { closeCases, fetchCases, ingestSmsPacket, markBayReady, toggleChecklistItem } from '../lib/api';
+import { closeCases, fetchCases, fetchHealth, ingestSmsPacket, markBayReady, toggleChecklistItem } from '../lib/api';
+import type { HealthStatus } from '../lib/api';
 import { playErChime, unlockAudio } from '../lib/audio';
 import { useCaseSocket } from '../hooks/useCaseSocket';
 import type { CasePayload } from '../types/handover';
@@ -48,6 +49,7 @@ export default function ErPage() {
   const [bayChoice, setBayChoice] = useState('2');
   const [expandedTranscript, setExpandedTranscript] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [health, setHealth] = useState<HealthStatus | null>(null);
   // Removing handled cases: tick cases in select mode, or clear the whole board (with confirmation)
   const [selectMode, setSelectMode] = useState(false);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
@@ -81,6 +83,13 @@ export default function ErPage() {
     setSelectedId((cur) => (cur && ids.has(cur) ? null : cur));
     setCheckedIds((prev) => new Set([...prev].filter((id) => !ids.has(id))));
   }, []);
+
+  useEffect(() => {
+    void fetchHealth().then(setHealth).catch(() => null);
+  }, []);
+
+  // No cloud key and no local model: handovers are read by the deterministic keyword parser
+  const aiKeyNotSet = Boolean(health && !health.groq_configured && !health.gemini_configured && !health.local_llm);
 
   useEffect(() => {
     void loadCases();
@@ -247,6 +256,19 @@ export default function ErPage() {
           <SignOutButton />
         </div>
       </header>
+
+      {aiKeyNotSet && (
+        <div
+          role="status"
+          className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100"
+        >
+          <strong>AI key not set:</strong> <code>GROQ_API_KEY</code> and <code>GEMINI_API_KEY</code> are empty, so
+          handovers are read by the built-in keyword parser: vitals and triage work, but complaint labels are generic
+          (e.g. "suspected stroke") and unrecognised complaints show as "Not stated". Add a key in <code>.env</code>{' '}
+          (see <code>.env.example</code>) for AI extraction, or run local AI:{' '}
+          <code>docker compose -f docker-compose.yml -f docker-compose.local-ai.yml up --build</code>.
+        </div>
+      )}
 
       {/* Main Board */}
       {cases.length === 0 ? (

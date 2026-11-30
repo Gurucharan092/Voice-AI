@@ -97,3 +97,42 @@ def test_romanised_tamil_hindi_chest_pain(spoken):
     normalized = normalize_transcript(spoken)
     assert "chest pain" in normalized.lower()
     assert _rule_based_fallback_parse(normalized).mechanism_or_complaint == "chest pain"
+
+
+def _grounded(spoken: str):
+    from app.extract import validate_and_sanitize_atmist
+
+    normalized = normalize_transcript(spoken)
+    atmist, _ = validate_and_sanitize_atmist(_rule_based_fallback_parse(normalized).model_dump(), normalized)
+    return atmist
+
+
+def test_hindi_stroke_handover_without_keys():
+    """Spoken on the GitHub (no-key) build, 30 Nov: complaint used to be the raw transcript,
+    age 65 (corrected to 67 in speech) and AVPU U from "बेहोश नहीं" (NOT unconscious)."""
+    a = _grounded(
+        "65 female... actually 67 female, 40 minute पहले अचानक left side हाथ पैर काम करना बंद कर दिया, "
+        "बोल नहीं पा रही, BP 185 by 105, pulse 92, SpO2 95, RR 20, sugar 140, बेहोश नहीं है, "
+        "oxygen दिया, कोई allergy नहीं, 10 minute में पहुंचेंगे"
+    )
+    assert (a.age, a.sex, a.mechanism_or_complaint) == (67, "F", "suspected stroke")
+    assert a.time_of_onset_min == 40 and a.eta_min == 10
+    assert a.vitals.avpu == "A", "'बेहोश नहीं' means NOT unconscious"
+    assert a.vitals.on_oxygen is True and a.allergies == ["none"]
+    assert (a.vitals.sbp, a.vitals.dbp, a.vitals.glucose_mgdl) == (185, 105, 140)
+
+
+def test_bike_slip_is_road_traffic_trauma():
+    a = _grounded("29 male, bike slip, right leg fracture, severe bleeding, 30 minutes ago, BP 90 by 60, pulse 118")
+    assert a.mechanism_or_complaint == "road traffic accident trauma"
+    assert "fracture" in a.injuries_findings and "bleeding" in a.injuries_findings
+
+
+def test_unknown_complaint_is_left_empty_not_the_transcript():
+    a = _grounded("55 male, kuch samajh nahi aa raha, BP 130 by 80, pulse 88")
+    assert a.mechanism_or_complaint is None
+
+
+@pytest.mark.parametrize("spoken", ["patient is not unconscious", "not unresponsive, talking", "बेहोश नहीं है"])
+def test_negated_unconscious_is_not_avpu_u(spoken):
+    assert _grounded(spoken).vitals.avpu != "U"

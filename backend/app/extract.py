@@ -219,7 +219,18 @@ def normalize_transcript(text: str) -> str:
         "छाती में दर्द": "chest pain",
         "सांस लेने में तकलीफ": "shortness of breath",
         "सांस फूलना": "shortness of breath",
+        "बेहोश नहीं": "conscious",
+        "होश में": "conscious",
         "बेहोश": "unresponsive",
+        "हाथ पैर": "arm and leg",
+        "लकवा": "paralysis",
+        "मुंह टेढ़ा": "facial droop",
+        "बोल नहीं": "slurred speech",
+        "पहले": "pehle",
+        "से": "se",
+        "में": "mein",
+        "नहीं": "nahi",
+        "दिया": "given",
         "चक्कर": "dizziness",
         "दौरा": "seizure",
         "दुर्घटना": "accident",
@@ -255,6 +266,8 @@ def normalize_transcript(text: str) -> str:
     )
     for pattern, replacement in romanised_complaints:
         norm = re.sub(pattern, replacement, norm, flags=re.IGNORECASE)
+
+    norm = re.sub(r"\b(?:not|no longer)\s+(?:unresponsive|unconscious)\b", "conscious", norm, flags=re.IGNORECASE)
 
     # Remove common speech fillers ("uh", "um")
     norm = re.sub(r"\b(?:uh|um|erm)\b", " ", norm, flags=re.IGNORECASE)
@@ -617,6 +630,8 @@ def _rule_based_fallback_parse(normalized_transcript: str, question_id: Optional
         vitals.spo2 = int(spo2_match.group(1))
 
     if any(p in lower for p in ("on oxygen", "on o2", "oxygen started", "o2 started", "nasal cannula", "mask oxygen")) or re.search(
+        r"\b(?:oxygen|o2)\s+(?:given|diya|di|kuduth\w*|pott\w*)\b", lower
+    ) or re.search(
         r"\b(?:oxygen|o2)\s*(?:at\s*)?\d{1,2}\s*(?:l\b|lpm|lit(?:er|re|ter)?s?\b)", lower
     ):
         vitals.on_oxygen = True
@@ -648,10 +663,10 @@ def _rule_based_fallback_parse(normalized_transcript: str, question_id: Optional
         vitals.gcs = int(gcs_match.group(1))
 
     # Age & Sex (supports "48-year-old male" AND "60 female" / "25 M")
-    age_match = (
-        re.search(r"\b(\d{1,3})\s*(?:-?\s*year(?:\s*-?\s*old)?|\s*yrs?\b|\s*yo\b|\s*y/o\b)", lower)
-        or re.search(r"\b(\d{1,3})\s+(?:male|female|man|woman|lady|boy|girl|m|f)\b", lower)
+    age_matches = list(re.finditer(r"\b(\d{1,3})\s*(?:-?\s*year(?:\s*-?\s*old)?|\s*yrs?\b|\s*yo\b|\s*y/o\b)", lower)) + list(
+        re.finditer(r"\b(\d{1,3})\s+(?:male|female|man|woman|lady|boy|girl|m|f)\b", lower)
     )
+    age_match = max(age_matches, key=lambda m: m.start()) if age_matches else None
     age = int(age_match.group(1)) if age_match else None
     sex = None
     if re.search(r"\b(female|woman|lady|girl|mother|aunty|she|f)\b", lower):
@@ -692,7 +707,9 @@ def _rule_based_fallback_parse(normalized_transcript: str, question_id: Optional
     # Allergies
     allergies = None
     unknown_answer = re.search(r"\b(?:don'?t\s+know|not\s+sure|unknown|not\s+known)\b", lower)
-    if re.search(r"\b(?:no|none|nil|illai|nahi)\s*(?:known\s*)?(?:drug\s*)?allerg", lower) or (
+    if re.search(r"\b(?:no|none|nil|illai|nahi)\s*(?:known\s*)?(?:drug\s*)?allerg", lower) or re.search(
+        r"\ballerg\w*\s+(?:nahi|nahin|illai|none|nil)\b", lower
+    ) or (
         question_id == "ask_allergies"
         and not unknown_answer
         and re.search(r"\b(?:no|none|nil|nkda|illai|nahi|nothing)\b", lower)
@@ -704,8 +721,11 @@ def _rule_based_fallback_parse(normalized_transcript: str, question_id: Optional
     # Complaint / Mechanism detection (word-boundary safe)
     complaint_catalog = [
         ("chest pain", ("chest pain", "chest tightness", "seene mein dard", "angina", "heart attack")),
-        ("suspected stroke", ("stroke", "slurred speech", "facial droop", "one side weakness", "left side weakness", "right side weakness", "paralysis")),
-        ("road traffic accident trauma", ("accident", "rta", "crash", "collision", "motorcycle", "hit by")),
+        ("suspected stroke", ("stroke", "slurred speech", "facial droop", "face droop", "one side weakness", "left side weakness",
+                              "right side weakness", "paralysis", "left side", "right side", "one side", "arm and leg", "haath pair",
+                              "hath pair", "lakwa", "munh tedha")),
+        ("road traffic accident trauma", ("accident", "rta", "crash", "collision", "motorcycle", "hit by", "bike slip", "bike skid",
+                                          "slipped from bike", "fell from bike", "two wheeler", "two-wheeler")),
         ("shortness of breath", ("shortness of breath", "breathing difficulty", "breathless", "asthma", "wheezing", "saans", "moochu", "mochu")),
         ("seizure", ("seizure", "fits", "convulsion", "epilepsy")),
         ("head injury", ("head injury", "hit head")),
@@ -721,12 +741,12 @@ def _rule_based_fallback_parse(normalized_transcript: str, question_id: Optional
         if any(re.search(r"(?<!\w)" + re.escape(kw) + r"(?!\w)", lower) for kw in keywords):
             complaint = label
             break
-    if not complaint and normalized_transcript.strip():
-        complaint = normalized_transcript.strip()[:80]
+    # No recognised complaint: leave it empty ("Not stated" on the ER board; triage stays at a
+    # provisional ESI 3) instead of pasting the transcript, which is shown separately anyway.
 
     finding_terms = [
         "heavy sweating", "sweating", "diaphoresis", "slurred speech", "facial droop",
-        "vomiting", "dizziness", "bleeding", "wheezing", "swelling", "deformity", "weakness",
+        "vomiting", "dizziness", "bleeding", "wheezing", "swelling", "deformity", "weakness", "fracture",
     ]
     findings = [f for f in finding_terms if re.search(r"(?<!\w)" + re.escape(f) + r"(?!\w)", lower)]
 
